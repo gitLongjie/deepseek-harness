@@ -2045,6 +2045,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'documentId', description: 'the opaque document identity from a previous {@link listDocuments} read.' }, { name: 'query', description: 'optional 1-based page number; omission reads the first page.' }],
         returns: 'the page\'s blocks with the document\'s identity facts and totals.',
       },
+      {
+        signature: 'uploadDocument(baseId: KnowledgeBaseId, file: { readonly fileName: string; readonly dataBase64: string }): Promise<{ readonly id: KnowledgeDocumentId }>',
+        description: 'Add one file to a knowledge base. A provider that cannot store files rejects.',
+        parameters: [{ name: 'baseId', description: 'the opaque base identity from a previous {@link list} read.' }, { name: 'file', description: 'the file name and its base64 body, without a data-URL prefix.' }],
+        returns: 'the new document identity.',
+      },
     ],
   },
   {

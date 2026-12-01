@@ -181,6 +181,31 @@ describe('default product isolation', () => {
     expect(verifyDefaultProductIsolation(root).failures.join('\n')).toContain(`@deepseek-ai/dsh dependencies -> ${experimental}`)
   })
 
+  it('lets the desktop app depend on an optional bundle without mounting it', () => {
+    const root = fixture()
+    const layer = '@deepseek-ai/dsh-experimental-layer'
+    write(root, 'apps/desktop/package.json', { name: '@deepseek-ai/dsh-desktop', dependencies: { [layer]: 'workspace:*' } })
+    write(root, 'apps/desktop/src/main.ts', 'export {}\n')
+    write(root, 'packages/experimental/layer/package.json', {
+      name: layer, icon: './icon.svg',
+      exports: { './locale/*.json': './locale/*.json' },
+      dependencies: { [experimental]: 'workspace:^' },
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    })
+    write(root, 'packages/experimental/layer/cordis.patch.yml', [{ insert: [{ name: experimental }] }])
+    write(root, profile, `export const PROFILE_TEMPLATES = { web: { bundles: ['${base}'] } }\n`
+      + `export const DEFAULT_PROFILE_BUNDLES = ['${base}']\n`
+      + `export const OPTIONAL_BUNDLES = ['${layer}']\n`)
+    manifest(root, 'apps/cli/package.json', { dependencies: { [core]: 'workspace:^', [layer]: 'workspace:^' } })
+    expect(verifyDefaultProductIsolation(root).failures).toEqual([])
+
+    write(root, 'apps/desktop/src/main.ts', `import '${layer}'\n`)
+    expect(verifyDefaultProductIsolation(root).failures.join('\n')).toContain(`apps/desktop/src/main.ts -> ${layer}`)
+    write(root, 'apps/desktop/src/main.ts', 'export {}\n')
+    manifest(root, 'apps/desktop/package.json', { dependencies: { [experimental]: 'workspace:*' } })
+    expect(verifyDefaultProductIsolation(root).failures.join('\n')).toContain(`@deepseek-ai/dsh-desktop dependencies -> ${experimental}`)
+  })
+
   it.each(['dependencies', 'optionalDependencies', 'peerDependencies'])(
     'rejects transitive experimental %s',
     (section) => {

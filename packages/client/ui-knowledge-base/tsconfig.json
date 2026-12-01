@@ -41,6 +41,9 @@
     },
     {
       "path": "../ui-sidebar"
+    },
+    {
+      "path": "../ui-context-menu"
     }
   ]
 }

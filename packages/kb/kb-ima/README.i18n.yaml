@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/kb/kb-ima/README.md
+/:
+  en: 454be6947a075ced
+  zh: dc9551cd170569c7
+/deepseek-ai-dsh-kb-ima:
+  en: 91563e9e04536659
+  zh: b3ca11efb6137888
+/deepseek-ai-dsh-kb-ima/summary:
+  en: c6710124168ee31e
+  zh: 5895e66064691911
+/deepseek-ai-dsh-kb-ima/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 238974c18b5d629d
+/deepseek-ai-dsh-kb-ima/use-this-package:
+  en: 7929cb670020cc07
+  zh: 9f041d923452cce9
+/deepseek-ai-dsh-kb-ima/use-this-package/minimal-configuration:
+  en: 602dbb953c2d695d
+  zh: f6e6a73b3bbdfa70
+/deepseek-ai-dsh-kb-ima/use-this-package/what-can-go-wrong:
+  en: 984ffa9a4f753d31
+  zh: e1f169102b7690fb
+/deepseek-ai-dsh-kb-ima/understand-the-implementation:
+  en: 24a5d8c1c7e07cb8
+  zh: 4b08c5b30c80611a
+/deepseek-ai-dsh-kb-ima/further-exploration:
+  en: cb03b48db7d09063
+  zh: 64dc4347ef64857c
+/deepseek-ai-dsh-kb-ima/model-experience:
+  en: 702864e6cbd4075c
+  zh: 95fc82f38cbf9a27
+/deepseek-ai-dsh-kb-ima/model-experience/kv-cache-effect:
+  en: ca75c51c89c2c9b0
+  zh: 3ce89fa4a94f167d
+/deepseek-ai-dsh-kb-ima/known-limitations-and-deferred-work:
+  en: 367891461a744957
+  zh: 72b9820cfa14c9ae
+/deepseek-ai-dsh-kb-ima/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 86551b5222ba206e

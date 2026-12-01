@@ -2,7 +2,7 @@
 
 [English](knowledge-base.md) | 中文
 
-知识库能力列出部署的企业知识服务所暴露的库,让客户端知道自己能读什么。类型定义位于 [`packages/kb/kb/src/types.ts`](../../packages/kb/kb/src/types.ts);`dsh-kb-weknora` 拥有 WeKnora 传输与凭据解析;宿主 Remote 网关(`dsh-kb-gateway`)与 Web 客户端侧边栏知识分区是消费方。检索动词在消费方需要时加入本定义。
+知识库能力列出部署的知识服务所暴露的库,让客户端知道自己能读什么。类型定义位于 [`packages/kb/kb/src/types.ts`](../../packages/kb/kb/src/types.ts)。桌面 bundle 挂载 `dsh-kb-ima`,它调用腾讯 IMA 的 OpenAPI。`dsh-kb-weknora` 仍是自托管 WeKnora 提供者,当前不挂载。宿主 Remote 网关(`dsh-kb-gateway`)与 Web 客户端侧边栏知识分区是消费方。检索动词在消费方需要时加入本定义。
 
 ## 标识
 
@@ -20,7 +20,7 @@ interface KnowledgeBaseView {
 
 ## 提供者
 
-`dsh-kb-weknora` 通过每次读取一个有界请求调用 WeKnora 的 `GET /knowledge-bases`:墙钟时间上界、响应体大小上界,以及经[凭据](credentials.zh.md)接缝的逐次凭据解析,轮换后的密钥无需重启即可到达下一次调用。base URL 是部署自有配置且通常位于内网,因此与市场传输不同,本提供者不设公网地址守卫——配置的 URL 就是信任决策。yml 缺席的连接字段先经信任环境层(`$WEKNORA_BASE_URL` 等)解析再到内置默认;桌面启动器把 OEM 文件的 `knowledgeBase` 段按这些名字注入。非数组列表或缺少 id 的库是响亮的契约失败,绝不会静默清空侧边栏。
+`dsh-kb-ima` 通过有界 `POST` 调用 `https://ima.qq.com/openapi/wiki/v1` 列出库和文档,并通过 `/openapi/note/v1/get_doc_content` 读取笔记正文。每次调用都有墙钟时间上界、响应体大小上界,以及经[凭据](credentials.zh.md)接缝的逐次凭据解析;接缝没有值时再读 `~/.config/ima/client_id` 与 `api_key`。Client ID 和 API Key 只作为 `ima-openapi-clientid` 与 `ima-openapi-apikey` 发给配置的主机。Word 原文（含内嵌图片），以及文本、Markdown 和 HTML 原文从 `ima.qq.com` 或 `myqcloud.com` 的 https 地址下载,请求使用 IMA 返回的请求头,不附带 OpenAPI 密钥。`uploadDocument` 经 `create_media`、一次 COS PUT 和 `add_knowledge` 上传文件。缺少 id、缺少列表数组或业务码非 0 都会响亮失败。yml 缺席的连接字段先经 `$IMA_OPENAPI_BASE_URL` 和凭据引用名解析,再到公共主机与 `IMA_OPENAPI_CLIENTID` / `IMA_OPENAPI_APIKEY`。
 
 ## 文档
 
@@ -28,7 +28,7 @@ interface KnowledgeBaseView {
 
 ## 客户端界面
 
-网关将该定义投影到 `knowledgeBase` Remote 命名空间:`list` 返回库列表,`describe` 返回部署控制台 URL(未配置时为 null)。知识页面(位于 `@deepseek-ai/dsh-client-ui-knowledge-base`)在会话区渲染:侧边栏的知识入口行打开它,左列列出各库,右列显示所选库的文档浏览器,其"提问"动作新建会话;Agent 侧通过自己的知识工具从库中作答。
+网关将该定义投影到 `knowledgeBase` Remote 命名空间:`list` 返回库列表,`describe` 返回部署控制台 URL(未配置时为 null)。知识页面(位于 `@deepseek-ai/dsh-client-ui-knowledge-base`)在会话区渲染:侧边栏的知识入口行打开它,左列列出各库,右列显示所选库的文档浏览器并可以上传文档。列表可以新建个人知识库。其"提问"动作新建会话,输入框和会话标题标明该库,输入框的 @ 菜单也能插入同一个库;IMA 提供者注册的 `search_knowledge` 只检索该库,`import_knowledge` 把本机文件导入该库,`rename_knowledge` 修改该库名称。库名右侧的「…」打开同一次改名。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -75,6 +75,14 @@ abstract listDocuments(baseId: KnowledgeBaseId, query?: { keyword?: string }): P
  * @returns the page's blocks with the document's identity facts and totals.
  */
 abstract readDocument(documentId: KnowledgeDocumentId, query?: { page?: number }): Promise<KnowledgeDocumentContent>
+
+/**
+ * Add one file to a knowledge base. A provider that cannot store files rejects.
+ * @param baseId - the opaque base identity from a previous {@link list} read.
+ * @param file - the file name and its base64 body, without a data-URL prefix.
+ * @returns the new document identity.
+ */
+uploadDocument(baseId: KnowledgeBaseId, file: { readonly fileName: string; readonly dataBase64: string }): Promise<{ readonly id: KnowledgeDocumentId }>
 ```
 
 Source: [`packages/kb/kb/src/index.ts`](../../packages/kb/kb/src/index.ts)

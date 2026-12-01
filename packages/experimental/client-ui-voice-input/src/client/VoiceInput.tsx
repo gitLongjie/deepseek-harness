@@ -44,15 +44,23 @@ export type VoiceInputProps = Pick<PropsRuntime<'conversation.input.activity'>, 
   & PropsLocale<typeof NS> & InjectFace<VoiceInputInjected>
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'transcribing' | 'feedback'
+const UTTERANCE_POLL_MS = 200
+
 interface ActiveRecording {
   readonly capture: Recording
   readonly abort: AbortController
-  readonly span: TokenSpan
   readonly selection: SpeechSelection
   readonly maxDurationSeconds: number
   readonly maxAudioBytes: number
+  span: TokenSpan
   phase: 'requesting' | 'recording' | 'transcribing'
   timer?: ReturnType<typeof setTimeout> | undefined
+  pump?: ReturnType<typeof setInterval> | undefined
+  chain: Promise<void>
+  pumping: boolean
+  inserted: boolean
+  failed: boolean
+  ended: boolean
 }
 
 async function disposeRecording(capture: Recording): Promise<void> {
@@ -76,11 +84,20 @@ export function VoiceInput({ sessionId, inputActions, locked, onActiveChange,
   const expanded = phase !== 'idle'
   useLayoutEffect(() => { onActiveChange(expanded); return () => { onActiveChange(false) } }, [expanded, onActiveChange])
 
+  const release = (active: ActiveRecording): void => {
+    if (active.ended) return
+    active.ended = true
+    clearTimeout(active.timer)
+    if (active.pump !== undefined) clearInterval(active.pump)
+    active.abort.abort()
+    if (current.current === active) current.current = undefined
+    void disposeRecording(active.capture)
+  }
   const cancel = (): void => {
     generation.current++
     const active = current.current
     current.current = undefined
-    if (active) { clearTimeout(active.timer); active.abort.abort(); void disposeRecording(active.capture) }
+    if (active) release(active)
     setPending(''); setMessage(''); setPhase('idle'); setSetupOpen(false)
   }
   useEffect(() => {
@@ -100,51 +117,114 @@ export function VoiceInput({ sessionId, inputActions, locked, onActiveChange,
       generation.current++
       const active = current.current
       current.current = undefined
-      if (active) { clearTimeout(active.timer); active.abort.abort(); void disposeRecording(active.capture) }
+      if (active) release(active)
     }
   }, [sessionId])
 
   const feedback = (text: string): void => { setMessage(text); setPhase('feedback') }
+  const emit = async (active: ActiveRecording, run: number, audio: Uint8Array): Promise<'ok' | 'ignore' | 'stop' | 'stale'> => {
+    if (run !== generation.current) return 'stale'
+    if (audio.byteLength > active.maxAudioBytes) { active.failed = true; feedback(t('tooLarge')); return 'stop' }
+    let result: Awaited<ReturnType<typeof transcribe>>
+    try { result = await transcribe({ audioBase64: audioBase64(audio), ...active.selection }, active.abort.signal) }
+    catch (failure) {
+      if (run !== generation.current) return 'stale'
+      active.failed = true
+      feedback(failureText(failure, t))
+      return 'stop'
+    }
+    if (run !== generation.current || active.ended) return 'stale'
+    if (!result.ok) { active.failed = true; feedback(t('failed', { message: result.error.message })); return 'stop' }
+    const text = result.value.text.trim()
+    if (text === '') return 'ignore'
+    const piece = active.inserted ? ` ${text}` : text
+    if (!inputActions.insertText(piece, active.span)) {
+      active.failed = true
+      setPending(piece)
+      feedback(t('conflict'))
+      return 'stop'
+    }
+    active.inserted = true
+    active.span = inputActions.captureInsertion()
+    return 'ok'
+  }
+  const pump = (active: ActiveRecording): void => {
+    if (active.pumping) return
+    const audio = active.capture.takeUtterance()
+    if (!audio) return
+    active.pumping = true
+    const run = generation.current
+    active.chain = active.chain.then(async () => {
+      try {
+        if (await emit(active, run, audio) === 'stop') release(active)
+      } finally {
+        active.pumping = false
+        if (current.current === active && active.phase === 'recording') pump(active)
+      }
+    })
+  }
   const finish = async (): Promise<void> => {
     const active = current.current
     if (!active || active.phase !== 'recording') return
     active.phase = 'transcribing'
     const run = generation.current
-    clearTimeout(active.timer); setPhase('transcribing')
+    clearTimeout(active.timer)
+    if (active.pump !== undefined) clearInterval(active.pump)
+    setPhase('transcribing')
+    const live = active.capture.liveUtterances()
     try {
-      const audio = await active.capture.stop(active.maxDurationSeconds)
-      if (run !== generation.current) return
-      if (audio.byteLength > active.maxAudioBytes) { feedback(t('tooLarge')); return }
-      const result = await transcribe({ audioBase64: audioBase64(audio), ...active.selection }, active.abort.signal)
-      if (run !== generation.current) return
-      if (!result.ok) { feedback(t('failed', { message: result.error.message })); return }
-      if (result.value.text === '') { feedback(t('empty')); return }
-      if (!inputActions.insertText(result.value.text, active.span)) { setPending(result.value.text); feedback(t('conflict')); return }
-      setPhase('idle')
+      if (!live) {
+        const audio = await active.capture.stop(active.maxDurationSeconds)
+        if (run !== generation.current) return
+        if (audio.byteLength > active.maxAudioBytes) { feedback(t('tooLarge')); return }
+        const result = await transcribe({ audioBase64: audioBase64(audio), ...active.selection }, active.abort.signal)
+        if (run !== generation.current) return
+        if (!result.ok) { feedback(t('failed', { message: result.error.message })); return }
+        if (result.value.text === '') { feedback(t('empty')); return }
+        if (!inputActions.insertText(result.value.text, active.span)) { setPending(result.value.text); feedback(t('conflict')); return }
+        setPhase('idle')
+        return
+      }
+      await active.chain
+      if (run !== generation.current || active.ended) return
+      for (;;) {
+        const audio = active.capture.takeUtterance()
+        if (!audio) break
+        const outcome = await emit(active, run, audio)
+        if (outcome === 'stop' || outcome === 'stale') return
+      }
+      const tail = active.capture.finishUtterance()
+      if (tail) {
+        const outcome = await emit(active, run, tail)
+        if (outcome === 'stop' || outcome === 'stale') return
+      }
+      if (!active.inserted) feedback(t('empty'))
+      else setPhase('idle')
     } catch (failure) {
-      await disposeRecording(active.capture)
       if (run === generation.current) feedback(failureText(failure, t))
-    } finally { if (run === generation.current) current.current = undefined }
+    } finally { if (run === generation.current) release(active) }
   }
   const start = async (): Promise<void> => {
     if (!catalog || !usable || locked || current.current) return
     const run = ++generation.current
     const active: ActiveRecording = { capture: createRecording(), abort: new AbortController(),
       span: inputActions.captureInsertion(), selection: catalog.selection,
-      maxDurationSeconds: catalog.maxDurationSeconds, maxAudioBytes: catalog.maxAudioBytes, phase: 'requesting' }
+      maxDurationSeconds: catalog.maxDurationSeconds, maxAudioBytes: catalog.maxAudioBytes, phase: 'requesting',
+      chain: Promise.resolve(), pumping: false, inserted: false, failed: false, ended: false }
     current.current = active
     setMessage(''); setPending(''); setPhase('requesting')
     try {
       await active.capture.start((failure) => {
         if (run !== generation.current || current.current !== active || active.phase === 'transcribing') return
         current.current = undefined
-        clearTimeout(active.timer); active.abort.abort()
+        release(active)
         feedback(failureText(failure, t))
       })
       if (run !== generation.current || current.current !== active) return
       active.phase = 'recording'
       setPhase('recording')
       active.timer = setTimeout(() => { void finish() }, active.maxDurationSeconds * 1000)
+      if (active.capture.liveUtterances()) active.pump = setInterval(() => { pump(active) }, UTTERANCE_POLL_MS)
     } catch (failure) {
       await disposeRecording(active.capture)
       if (run === generation.current) { current.current = undefined; feedback(failureText(failure, t)) }

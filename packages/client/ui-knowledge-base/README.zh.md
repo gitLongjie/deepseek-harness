@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-Web bundle 默认挂载本插件;移除该行(连同 `kb-weknora` 与 `kb-gateway` 宿主行)即可关闭该界面。
+Web bundle 默认挂载本插件;移除该行(连同 `kb-ima` 与 `kb-gateway` 宿主行)即可关闭该界面。
 
 ```yaml
 - id: ui-knowledge-base
@@ -83,7 +83,7 @@ Web bundle 默认挂载本插件;移除该行(连同 `kb-weknora` 与 `kb-gatewa
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅浏览行** — 点击库行打开文档浏览器;把会话的知识工具限定到所选库,要等按会话的 agent preset 到来。
+- **提问标明当前库** — 提问,以及在输入框里 @ 选中的库,都会把该库写进提示并显示在会话标题上。挂载了工具服务时,IMA 提供者注册 `search_knowledge`、`import_knowledge` 和 `rename_knowledge`。库名右侧的「…」可以改名。
 
 <a id="dev-note"></a>
 ### 开发备注

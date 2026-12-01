@@ -15,7 +15,15 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 // Type-only: pulls the Session root standard-hook merge (GlobalStandardProps).
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { KnowledgePageState } from '../navigation.ts'
+
+declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
+  interface ContextMenuTargetMap {
+    /** One knowledge-base row in the library list. */
+    knowledgeBase: { readonly id: string; readonly name: string }
+  }
+}
 
 /**
  * One knowledge base as this package renders it: the structural wire shape of
@@ -113,12 +121,48 @@ export type KnowledgePageInjected = {
     page: number
     pageSize: number
   }>
-  /** Start a New Session (the browser pane's ask action); closes the page. */
-  startSession: () => void
+  /**
+   * Upload one file into a knowledge base.
+   * @param baseId - the structural base id of the selected base.
+   * @param file - the file name and its base64 body, without a data-URL prefix.
+   */
+  uploadDocument: (baseId: string, file: { fileName: string; dataBase64: string }) => Promise<void>
+  /**
+   * Create a personal knowledge base and return it.
+   * @param input - the display name and an optional description.
+   */
+  createBase: (input: { name: string; description?: string }) => Promise<KnowledgeBaseRow>
+  /**
+   * Rename one knowledge base.
+   * @param input - the base, the new name, and the name currently shown.
+   */
+  renameBase: (input: { id: string; name: string; currentName?: string }) => Promise<KnowledgeBaseRow>
+  /** Close the rename editor without changing the name. */
+  cancelRename: () => void
+  /**
+   * Open or close the shared menu for one base row.
+   * @param id - the base the menu acts on.
+   * @param name - the name captured with that base.
+   * @param point - viewport position of the menu, at the control that opened it.
+   */
+  openBaseMenu: (id: string, name: string, point: { x: number; y: number }) => void
+  /**
+   * Start a New Session that answers from one base. The composer names that base,
+   * and the session header keeps the same name after the page closes.
+   * @param base - the base whose documents are on screen.
+   */
+  startSession: (base: KnowledgeBaseRow) => void
   /** Return from a base's documents to the base list. */
   closeBase: () => void
   /** Select a base in the list; its documents fill the browser pane. */
   openBase: (base: KnowledgeBaseRow) => void
+}
+
+/** The shared menu's captured target, so a row can mark its own menu open. */
+export type KnowledgeMenuInjected = {
+  hooks: {
+    contextMenuTarget: ContextMenus['active']
+  }
 }
 
 /** Full page props: owner share + page-state hook + injected actions + the locale seat. */
@@ -126,4 +170,5 @@ export type KnowledgeLibraryProps =
   PropsRuntime<'conversation.knowledge.browser'>
   & KnowledgePageInjected
   & KnowledgeViewHooks
+  & PropsHooks<KnowledgeMenuInjected['hooks']>
   & PropsLocale<'knowledge'>

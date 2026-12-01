@@ -7,7 +7,7 @@ import { Recording } from '../src/client/audio.ts'
  * @param options - device failures or an empty final recording.
  * @returns the recording, device controls, and resource observations.
  */
-export function captureFixture(options: { empty?: boolean; recorderError?: boolean; constructError?: boolean } = {}) {
+export function captureFixture(options: { empty?: boolean; recorderError?: boolean; constructError?: boolean; tap?: boolean } = {}) {
   const trackStop = vi.fn(), close = vi.fn(async () => {}), disposed = vi.fn()
   const decoding = vi.fn(async (_data: ArrayBuffer) => ({ duration: 2 }))
   const rendering = vi.fn(async () => ({ getChannelData: () => new Float32Array([0.5, -0.5]) }))
@@ -43,11 +43,17 @@ export function captureFixture(options: { empty?: boolean; recorderError?: boole
   const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => stream)
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
   vi.stubGlobal('MediaRecorder', Recorder)
+  const processor = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null as ((event: AudioProcessingEvent) => void) | null }
   vi.stubGlobal('AudioContext', function Audio() { return { state: 'running', close, decodeAudioData: decoding,
+    sampleRate: 16000, destination: {},
     createMediaStreamSource: () => ({ connect: vi.fn() }),
     createAnalyser: () => ({ fftSize: 256, getFloatTimeDomainData: (buffer: Float32Array) => { buffer.fill(0.25) } }),
+    ...(options.tap ? { createScriptProcessor: () => processor, createGain: () => ({ gain: { value: 1 }, connect: vi.fn() }) } : {}),
   } })
   vi.stubGlobal('OfflineAudioContext', offline)
   return { recording: new Recording(disposed), getUserMedia, stream, track, trackStop, close, disposed, decoding, rendering, offline,
-    failRecorder: () => { failRecorder() } }
+    failRecorder: () => { failRecorder() }, processor,
+    feed: (samples: Float32Array) => {
+      processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => samples } } as AudioProcessingEvent)
+    } }
 }

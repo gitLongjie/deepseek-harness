@@ -502,6 +502,7 @@
       "@deepseek-ai/dsh-jobs-local": ["./packages/jobs/jobs-local/src"],
       "@deepseek-ai/dsh-kb": ["./packages/kb/kb/src"],
       "@deepseek-ai/dsh-kb-gateway": ["./packages/kb/kb-gateway/src"],
+      "@deepseek-ai/dsh-kb-ima": ["./packages/kb/kb-ima/src"],
       "@deepseek-ai/dsh-kb-weknora": ["./packages/kb/kb-weknora/src"],
       "@deepseek-ai/dsh-launch-environment": ["./packages/util/launch-environment/src"],
       "@deepseek-ai/dsh-lazy-require": ["./packages/util/lazy-require/src"],

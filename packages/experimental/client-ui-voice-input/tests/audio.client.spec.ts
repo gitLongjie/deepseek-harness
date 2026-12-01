@@ -179,6 +179,26 @@ it('preserves browser device-busy errors', async () => {
   try { await expect(b.recording.preview()).rejects.toBe(error) } finally { await b.recording.dispose() }
 })
 
+it('inserts a paused sentence before stop and ignores audio after release', async () => {
+  const b = captureFixture({ tap: true })
+  expect(b.recording.liveUtterances()).toBe(false)
+  try {
+    await b.recording.start()
+    expect(b.recording.liveUtterances()).toBe(true)
+    b.feed(new Float32Array(4000).fill(0.2))
+    expect(b.recording.takeUtterance()).toBeUndefined()
+    b.feed(new Float32Array(8000))
+    expect(b.recording.takeUtterance()?.byteLength).toBeGreaterThan(44)
+    b.feed(new Float32Array(4000).fill(0.2))
+    expect(b.recording.finishUtterance()?.byteLength).toBeGreaterThan(44)
+    await b.recording.dispose()
+    b.feed(new Float32Array(4000).fill(0.2))
+    expect(b.recording.liveUtterances()).toBe(false)
+    expect(b.recording.takeUtterance()).toBeUndefined()
+    expect(b.processor.disconnect).toHaveBeenCalledOnce()
+  } finally { await b.recording.dispose() }
+})
+
 it('does not create a recorder after cancellation at preview completion', async () => {
   const b = captureFixture(), ready = Promise.withResolvers<undefined>(), proceed = Promise.withResolvers<undefined>()
   const preview = b.recording.preview.bind(b.recording)

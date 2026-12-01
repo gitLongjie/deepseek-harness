@@ -13,18 +13,23 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // (client bundle purity gate).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { PluginsSettingsSection } from './PluginsSettingsSection.tsx'
 import type { PluginsSettingsSectionInjected, PluginsSettingsTabEntry } from './PluginsSettingsSection.tsx'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { GeoAdminCard } from './GeoAdminCard.tsx'
 import { GEO_ADMIN_NS, GeoAdminCardController, type GeoAdminSettings } from './geo-admin-card-controller.ts'
+import { ConnectorButton, ConnectorsSection, type ConnectorInjected } from './ConnectorsSection.tsx'
+import { connectorsEn, connectorsLocale, connectorsZh } from './connectors-locales.ts'
 
 export type { PluginsSettingsSectionInjected, PluginsSettingsSectionProps } from './PluginsSettingsSection.tsx'
 
 /** Dictionary namespace owned by this plugin. */
 const NS = 'settings.plugins'
+const CONNECTORS_SECTION = 'connectors'
 
 /** Required services (cordis fiber inject). */
 export const inject = ['slots', 'locale']
@@ -36,6 +41,23 @@ export const inject = ['slots', 'locale']
 export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS)
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-plugins: section dictionaries')
+  const connectorLabel = ctx.locale.bind(connectorsLocale)
+  ctx.effect(() => ctx.locale.register(connectorsLocale, { en: connectorsEn, zh: connectorsZh }), 'ui-settings-plugins: connector dictionaries')
+  const connectorSelection = createSnapshotStore<string | undefined>(undefined)
+  const connectorFace: ConnectorInjected = {
+    openConnectors: () => { ctx.emit('settings/open-section', CONNECTORS_SECTION) },
+    selectConnector: (id) => { connectorSelection.set(id) },
+    hooks: { connectorSelection },
+  }
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section', id: CONNECTORS_SECTION, order: 16,
+    label: () => connectorLabel('nav'), locale: connectorsLocale,
+    inject: () => connectorFace,
+  }, ConnectorsSection))
+  ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left', id: CONNECTORS_SECTION, locale: connectorsLocale,
+    inject: () => connectorFace,
+  }, ConnectorButton))
 
   // Cordis resolves `ctx.remote.credentials` only for a fiber that names that
   // service. `remote` alone throws on the first password read or write, and

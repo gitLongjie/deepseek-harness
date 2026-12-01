@@ -29,6 +29,8 @@ Open **Built-in plugins** in Settings. The 深度云海 tab edits the backend ad
 
 To contribute a tab, register into `settings.plugins.tab` with an `id`, an `order`, and a localized `label`; the section renders the entries in order and mounts a tab on its first selection. Feature copy stays in the registering plugin's dictionary.
 
+Select **Connectors** in Settings or in the chat composer to open the **Connector directory** tab. Search the directory or switch to **Connected**. Choose **Select** on a connected account to show its connector name in the composer. The NextCore dialog shows the account, organization, and sign-in state supplied by the Host and supports connecting, signing in again, and disconnecting. Disconnecting clears the composer selection.
+
 -----
 
 <a id="understand-the-implementation"></a>

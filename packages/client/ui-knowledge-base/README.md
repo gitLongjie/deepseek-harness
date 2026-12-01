@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-The web bundle mounts the plugin by default; remove the row (with the `kb-weknora` and `kb-gateway` host rows) to turn the surface off.
+The web bundle mounts the plugin by default; remove the row (with the `kb-ima` and `kb-gateway` host rows) to turn the surface off.
 
 ```yaml
 - id: ui-knowledge-base
@@ -83,7 +83,7 @@ None; this package neither assembles nor sends a provider request.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Browse-only rows** — a base row opens the document browser; scoping a session's knowledge tools to the picked base arrives with per-session agent presets.
+- **Ask names the open base** — the ask action, and an `@` pick in the composer, both name that base in the prompt and on the session header. `search_knowledge`, `import_knowledge`, and `rename_knowledge` are registered by the IMA provider when the tools service is mounted. The … control on the right of a base name renames it.
 
 <a id="dev-note"></a>
 ### Dev Note

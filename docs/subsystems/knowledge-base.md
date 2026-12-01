@@ -2,7 +2,7 @@
 
 English | [中文](knowledge-base.zh.md)
 
-The knowledge-base capability lists the bases a deployment's enterprise knowledge service exposes, so a client can name what it may read. The types live in [`packages/kb/kb/src/types.ts`](../../packages/kb/kb/src/types.ts); `dsh-kb-weknora` owns the WeKnora transport and credential resolution; the host Remote gateway (`dsh-kb-gateway`) and the web client's sidebar knowledge section are consumers. Retrieval verbs join this definition when a consumer needs them.
+The knowledge-base capability lists the bases a deployment's knowledge service exposes, so a client can name what it may read. The types live in [`packages/kb/kb/src/types.ts`](../../packages/kb/kb/src/types.ts). The desktop bundle mounts `dsh-kb-ima`, which speaks Tencent IMA's OpenAPI. `dsh-kb-weknora` remains the self-hosted WeKnora provider and is not mounted. The host Remote gateway (`dsh-kb-gateway`) and the web client's sidebar knowledge section are consumers. Retrieval verbs join this definition when a consumer needs them.
 
 ## Identities
 
@@ -20,7 +20,7 @@ interface KnowledgeBaseView {
 
 ## Provider
 
-`dsh-kb-weknora` speaks WeKnora's `GET /knowledge-bases` through one bounded request per read: wall-time bound, body-size bound, and a per-operation credential resolution through the [credentials](credentials.md) seam, so a rotated key reaches the next call without a restart. The base URL is deployment-owned configuration and is commonly intranet, so unlike the market transport this provider runs no public-address guard — the configured URL is the trust decision. Connection fields absent from yml resolve through the trusted environment layer (`$WEKNORA_BASE_URL` et al.) before the built-in defaults; the desktop launcher injects the OEM file's `knowledgeBase` section as those names. A non-array listing or a base without an id is a loud contract failure, never a silently emptied sidebar.
+`dsh-kb-ima` lists bases and documents through bounded `POST` calls to `https://ima.qq.com/openapi/wiki/v1`, and reads note text through `/openapi/note/v1/get_doc_content`. Each call has a wall-time bound, a body-size bound, and a per-operation credential resolution through the [credentials](credentials.md) seam, then `~/.config/ima/client_id` and `api_key` when the seam has no value. The client id and key travel only as `ima-openapi-clientid` and `ima-openapi-apikey` to the configured host. Word originals, including their embedded images, and text, Markdown, and HTML originals are downloaded from an https URL on `ima.qq.com` or `myqcloud.com`, using the headers IMA returns and never the OpenAPI key. `uploadDocument` sends a file through `create_media`, a COS PUT, and `add_knowledge`. A missing id, a missing list array, or a non-zero business code fails loud. Connection fields absent from yml resolve through `$IMA_OPENAPI_BASE_URL` and the credential-reference names before the public host and `IMA_OPENAPI_CLIENTID` / `IMA_OPENAPI_APIKEY`.
 
 ## Documents
 
@@ -28,7 +28,7 @@ interface KnowledgeBaseView {
 
 ## Client surface
 
-The gateway projects the definition onto the `knowledgeBase` Remote namespace: `list` returns the bases and `describe` the deployment console URL (null when unconfigured). The knowledge page (in `@deepseek-ai/dsh-client-ui-knowledge-base`) renders in the conversation area: the sidebar's knowledge entry row opens it, the left pane lists the bases, and the right pane shows the selected base's document browser whose ask action starts a New Session; the agent side answers from the base through its own knowledge tools.
+The gateway projects the definition onto the `knowledgeBase` Remote namespace: `list` returns the bases and `describe` the deployment console URL (null when unconfigured). The knowledge page (in `@deepseek-ai/dsh-client-ui-knowledge-base`) renders in the conversation area: the sidebar's knowledge entry row opens it, the left pane lists the bases, and the right pane shows the selected base's document browser, including document upload. The list can create a personal knowledge base. Its ask action starts a New Session whose composer and header name that base, and the composer `@` menu can insert the same base; `search_knowledge`, registered by the IMA provider, searches only that base, `import_knowledge` imports one local file into it, and `rename_knowledge` renames it. The … control on the right of a base name opens the same rename.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -75,6 +75,14 @@ abstract listDocuments(baseId: KnowledgeBaseId, query?: { keyword?: string }): P
  * @returns the page's blocks with the document's identity facts and totals.
  */
 abstract readDocument(documentId: KnowledgeDocumentId, query?: { page?: number }): Promise<KnowledgeDocumentContent>
+
+/**
+ * Add one file to a knowledge base. A provider that cannot store files rejects.
+ * @param baseId - the opaque base identity from a previous {@link list} read.
+ * @param file - the file name and its base64 body, without a data-URL prefix.
+ * @returns the new document identity.
+ */
+uploadDocument(baseId: KnowledgeBaseId, file: { readonly fileName: string; readonly dataBase64: string }): Promise<{ readonly id: KnowledgeDocumentId }>
 ```
 
 Source: [`packages/kb/kb/src/index.ts`](../../packages/kb/kb/src/index.ts)

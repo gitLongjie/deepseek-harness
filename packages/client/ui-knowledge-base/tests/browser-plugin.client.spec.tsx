@@ -15,6 +15,7 @@ type RemoteStub = {
   list: ReturnType<typeof vi.fn>
   listDocuments: ReturnType<typeof vi.fn>
   readDocument: ReturnType<typeof vi.fn>
+  uploadDocument: ReturnType<typeof vi.fn>
   describe: ReturnType<typeof vi.fn>
 }
 
@@ -26,11 +27,24 @@ function stub(): RemoteStub {
       ok: true,
       value: { id: 'doc-1', title: '指南', chunks: [{ index: 1, content: '第一步。' }], total: 1, page: 1, pageSize: 20 },
     })),
+    uploadDocument: vi.fn(async () => ({ ok: true, value: { id: 'media-new' } })),
     describe: vi.fn(async () => ({ ok: true, value: { webUiUrl: 'http://kb.internal:8080' } })),
   }
 }
 
-async function bench(remote: RemoteStub) {
+function menuStub() {
+  return {
+    register: (_input: { resolve: (target: { id: string; name: string }) => { id: string; run?: () => void }[] }) => () => {},
+    open: vi.fn(),
+    close: vi.fn(),
+    active: {
+      getSnapshot: (): { kind: string; value: { id: string } } | null => null,
+      subscribe: () => () => {},
+    },
+  }
+}
+
+async function bench(remote: RemoteStub, contextMenus: ReturnType<typeof menuStub> = menuStub()) {
   const ctx = new Context()
   await ctx.plugin(SlotRegistry).await()
   const locale = new LocaleRuntime(ctx)
@@ -49,10 +63,15 @@ async function bench(remote: RemoteStub) {
   }
   ctx.provide('layout', layout as never)
   ctx.provide('uiWorkspace', uiWorkspace as never)
+  const listeners = new Set<() => void>()
+  let snapshot: { ids: string[]; byId: Record<string, { retainedBy: { mainView: number } }> } = { ids: [], byId: {} }
   const sessions = {
     list: {
-      getSnapshot: () => ({ current: undefined }),
-      subscribe: () => () => {},
+      getSnapshot: () => snapshot,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
     },
   }
   ctx.provide('sessions', sessions as never)
@@ -63,7 +82,20 @@ async function bench(remote: RemoteStub) {
   }
   new RemoteService(ctx)
   ctx.provide('remote.knowledgeBase', remote)
-  return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, uiWorkspace, panelListeners }
+  ctx.provide('contextMenus', contextMenus as never)
+  return {
+    ctx,
+    slots: ctx.get('slots') as SlotRegistry,
+    locale,
+    uiWorkspace,
+    panelListeners,
+    showSession(id: string | undefined) {
+      snapshot = id === undefined
+        ? { ids: [], byId: {} }
+        : { ids: [id], byId: { [id]: { retainedBy: { mainView: 1 } } } }
+      for (const listener of listeners) listener()
+    },
+  }
 }
 
 function declare(slots: SlotRegistry): () => void {
@@ -75,14 +107,56 @@ function declare(slots: SlotRegistry): () => void {
       'sidebar': { kind: 'single', scope: 'root' },
       'sidebar.knowledge': { kind: 'single', scope: 'root' },
       'conversation.knowledge.browser': { kind: 'single', scope: 'root' },
+      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
     },
   } as never, () => null)
 }
 
 describe('ui-knowledge-base browser plugin', () => {
+  it('registers an @ source once the trigger service exists', async () => {
+    let registered = false
+    const b = await bench(stub())
+    b.ctx.provide('inputTriggers', {
+      registerSource: () => {
+        registered = true
+        return () => {}
+      },
+    } as never)
+    declare(b.slots)
+    await b.ctx.plugin({ inject: [...inject], apply }).await()
+    await vi.waitFor(() => { expect(registered).toBe(true) })
+    await b.ctx.fiber.dispose()
+  })
+
+  it('opens a rename editor from the knowledge-base menu', async () => {
+    let resolveMenu: ((target: { id: string; name: string }) => { id: string; run?: () => void }[]) | undefined
+    let current: { kind: string; value: { id: string } } | null = null
+    const menus = menuStub()
+    menus.register = (input: { resolve: (target: { id: string; name: string }) => { id: string; run?: () => void }[] }) => {
+      resolveMenu = input.resolve
+      return () => {}
+    }
+    menus.active = { getSnapshot: () => current, subscribe: () => () => {} }
+    const b = await bench(stub(), menus)
+    declare(b.slots)
+    await b.ctx.plugin({ inject: [...inject], apply }).await()
+    await vi.waitFor(() => { expect(resolveMenu).toBeTypeOf('function') })
+    const action = resolveMenu?.({ id: 'kb-1', name: '旧名称' })[0]
+    expect(action?.id).toBe('rename')
+    action?.run?.()
+    expect(b.ctx.get('uiKnowledge').view.getSnapshot().renaming).toEqual({ id: 'kb-1', name: '旧名称' })
+    const page = (b.slots.entries('conversation.knowledge.browser')[0]!.inject as unknown as () => KnowledgePageInjected)()
+    page.openBaseMenu('kb-1', '旧名称', { x: 4, y: 8 })
+    expect(menus.open).toHaveBeenCalledWith({ kind: 'knowledgeBase', value: { id: 'kb-1', name: '旧名称' } }, { x: 4, y: 8 })
+    current = { kind: 'knowledgeBase', value: { id: 'kb-1' } }
+    page.openBaseMenu('kb-1', '旧名称', { x: 4, y: 8 })
+    expect(menus.close).toHaveBeenCalledOnce()
+    await b.ctx.fiber.dispose()
+  })
+
   it('declares only the services used by the knowledge contributions', () => {
     expect(NS).toBe('knowledge')
-    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.knowledgeBase', 'layout', 'uiWorkspace', 'sessions'])
+    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.knowledgeBase', 'layout', 'uiWorkspace', 'sessions', 'contextMenus'])
   })
 
   it('registers the nav row and the page without reading the Remote eagerly', async () => {
@@ -164,11 +238,27 @@ describe('ui-knowledge-base browser plugin', () => {
       total: 1,
     })
     expect(remote.listDocuments).toHaveBeenCalledWith({ baseId: 'kb-1', query: { keyword: '指南' } })
+    await page.uploadDocument('kb-1', { fileName: 'note.txt', dataBase64: 'YQ==' })
+    expect(remote.uploadDocument).toHaveBeenCalledWith({
+      baseId: 'kb-1',
+      fileName: 'note.txt',
+      dataBase64: 'YQ==',
+    })
 
     // Asking starts a session through the Workspace UI's shared action; the
     // session watcher closes the page on that navigation.
-    page.startSession()
-    expect(b.uiWorkspace.startSession).toHaveBeenLastCalledWith()
+    page.startSession({ id: 'kb-1', name: '产品文档' })
+    expect(b.uiWorkspace.startSession).toHaveBeenLastCalledWith(undefined, {
+      prompt: 'Answer only from the knowledge base "产品文档". When you need its documents, call search_knowledge with baseId kb-1 and do not switch to another knowledge base. When the user asks to import a file, call import_knowledge with the same baseId and the file\'s absolute path. When the user asks to rename the knowledge base, call rename_knowledge with the same baseId and the new name.',
+      whenDraftExists: 'replace',
+    })
+    b.showSession('session-1')
+    const bound = (b.ctx.get('uiKnowledge') as unknown as {
+      view: { getSnapshot(): { answers: Record<string, { id: string; name: string }>; pendingAnswer: unknown } }
+    }).view.getSnapshot()
+    expect(bound.answers['session-1']).toEqual({ id: 'kb-1', name: '产品文档' })
+    expect(bound.pendingAnswer).toBeUndefined()
+    b.showSession('session-1')
 
     // Back returns to the base list without closing the page.
     page.closeBase()

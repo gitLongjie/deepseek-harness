@@ -67,6 +67,43 @@ export class KnowledgeBaseGateway extends TypertRemoteService {
   }
 
   /**
+   * Create one knowledge base.
+   * @param request - the display name and an optional description.
+   * @returns the new base.
+   */
+  @Remote('create')
+  async create(request: { name: string; description?: string }): Promise<KnowledgeBaseView> {
+    return this.knowledgeBase.create(request)
+  }
+
+  /**
+   * Rename one knowledge base.
+   * @param request - the base, its new display name, and the name last shown when the caller has one.
+   * @returns the base with the name that was stored.
+   */
+  @Remote('rename')
+  async rename(request: { id: KnowledgeBaseId; name: string; currentName?: string }): Promise<KnowledgeBaseView> {
+    return this.knowledgeBase.rename(request)
+  }
+
+  /**
+   * Add one file to a knowledge base.
+   * @param request - the opaque base identity, the file name, and the base64 body.
+   * @returns the new document identity.
+   */
+  @Remote('uploadDocument')
+  async uploadDocument(request: {
+    baseId: KnowledgeBaseId
+    fileName: string
+    dataBase64: string
+  }): Promise<{ id: KnowledgeDocumentId }> {
+    return this.knowledgeBase.uploadDocument(request.baseId, {
+      fileName: request.fileName,
+      dataBase64: request.dataBase64,
+    })
+  }
+
+  /**
    * Read the deployment facts client surfaces render with.
    * @returns the deployment console URL, or null when it exposes none.
    */

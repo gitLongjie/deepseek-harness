@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-kb-gateway` puts the knowledge-base listing behind the host's authenticated web gateway: the sidebar knowledge section reads the bases and the deployment console URL through this projection instead of reaching the service directly. Every call arrives from a signed-in client, so the gateway forwards nothing but read verbs and lets `dsh-kb-weknora` keep owning the transport and credential resolution.
+`dsh-kb-gateway` puts the knowledge-base listing behind the host's authenticated web gateway: the sidebar knowledge section reads the bases and the deployment console URL through this projection instead of reaching the service directly. Every call arrives from a signed-in client, so the gateway forwards nothing but read verbs and lets the mounted provider (`dsh-kb-ima` in the desktop bundle) keep owning the transport and credential resolution.
 
 ## Table of Contents
 
@@ -28,7 +28,7 @@ English | [中文](README.zh.md)
 Mount the plugin on a host that also provides a `ctx.knowledgeBase` implementation; it registers the wire face `ctx.knowledgeBaseGateway` under the `knowledgeBase` Remote namespace.
 
 ```yaml
-- name: '@deepseek-ai/dsh-kb-weknora'
+- name: '@deepseek-ai/dsh-kb-ima'
 - name: '@deepseek-ai/dsh-kb-gateway'
 ```
 
@@ -64,7 +64,8 @@ The plugin extends `TypertRemoteService` with the wire namespace `knowledgeBase`
 
 - [Knowledge-base subsystem](../../../docs/subsystems/knowledge-base.md) — the listing types and `ctx.knowledgeBase` API.
 - [`dsh-kb`](../kb/README.md) — the contract being projected.
-- [`dsh-kb-weknora`](../kb-weknora/README.md) — the provider behind the projection.
+- [`dsh-kb-ima`](../kb-ima/README.md) — the IMA provider the desktop bundle mounts.
+- [`dsh-kb-weknora`](../kb-weknora/README.md) — the WeKnora provider.
 
 -----
 

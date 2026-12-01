@@ -73,7 +73,7 @@ describe('ui-settings-plugins apply', () => {
     // is a plain object, so that throw never happens there; the declaration is
     // what the running client checks.
     const source = await readFile(new URL('../src/client/index.ts', import.meta.url), 'utf8')
-    const declared = source.match(/ctx\.inject\(\[([^\]]+)\]/)?.[1] ?? ''
+    const declared = [...source.matchAll(/ctx\.inject\(\[([^\]]+)\]/g)].map(match => match[1]).join(',')
     const controllers = await Promise.all([
       readFile(new URL('../src/client/geo-admin-card-controller.ts', import.meta.url), 'utf8'),
       readFile(new URL('../src/client/h3-video-card-controller.ts', import.meta.url), 'utf8'),
@@ -85,7 +85,7 @@ describe('ui-settings-plugins apply', () => {
     expect(used.filter(name => !declared.includes(`'remote.${name}'`))).toEqual([])
   })
 
-  it('registers one Built-in plugins section and declares its tab slot, contributing no tab of its own', async () => {
+  it('registers independent Built-in plugins and Connectors sections', async () => {
     const { ctx, slots } = await bench()
     declareRoot(slots)
 
@@ -95,6 +95,8 @@ describe('ui-settings-plugins apply', () => {
     expect(section.options).toMatchObject({ id: 'plugins', order: 15 })
     // The nav label is a locale-following thunk; owners resolve it at read time.
     expect(resolveSlotLabel(section.options.label)).toBe('内置插件')
+    const connectors = slots.entries('settings.section').find(entry => entry.options.id === 'connectors')
+    expect(resolveSlotLabel(connectors?.options.label)).toBe('连接器')
     expect(slots.spec('settings.plugins.tab')).toMatchObject({ kind: 'list', scope: 'root' })
     expect(slots.entries('settings.plugins.tab')).toHaveLength(0)
   })
@@ -127,7 +129,7 @@ describe('ui-settings-plugins apply', () => {
 
     declareRoot(slots)
 
-    await vi.waitFor(() => { expect(slots.entries('settings.section')).toHaveLength(1) })
+    await vi.waitFor(() => { expect(slots.entries('settings.section')).toHaveLength(2) })
   })
 
   it('collapses the section on teardown', async () => {
@@ -135,7 +137,7 @@ describe('ui-settings-plugins apply', () => {
     declareRoot(slots)
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
-    expect(slots.entries('settings.section')).toHaveLength(1)
+    expect(slots.entries('settings.section')).toHaveLength(2)
 
     await fiber.dispose()
 

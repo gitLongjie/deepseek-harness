@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-kb` declares the knowledge-base capability: list the bases a deployment's knowledge service exposes to the configured credential. Base ids are backend-assigned and opaque; visibility follows the credential the provider resolves, so the listed bases are exactly what the deployment may read. The concrete WeKnora provider lives in `dsh-kb-weknora`; consumers are the host Remote gateway (`dsh-kb-gateway`) and the web client's sidebar knowledge section. Retrieval verbs join this definition when a consumer needs them.
+`dsh-kb` declares the knowledge-base capability: list the bases a deployment's knowledge service exposes to the configured credential. Base ids are backend-assigned and opaque; visibility follows the credential the provider resolves, so the listed bases are exactly what the deployment may read. The desktop bundle mounts `dsh-kb-ima`. `dsh-kb-weknora` is the self-hosted WeKnora provider and is not mounted. Consumers are the host Remote gateway (`dsh-kb-gateway`) and the web client's sidebar knowledge section. Retrieval verbs join this definition when a consumer needs them.
 
 ## Table of Contents
 
@@ -28,7 +28,7 @@ English | [中文](README.zh.md)
 Consume `ctx.knowledgeBase` through the Service Definition; mount a provider to supply it.
 
 ```yaml
-- name: '@deepseek-ai/dsh-kb-weknora'
+- name: '@deepseek-ai/dsh-kb-ima'
 - name: '@deepseek-ai/dsh-kb-gateway'
 ```
 
@@ -64,6 +64,7 @@ The package declares the abstract `KnowledgeBase` service (`ctx.knowledgeBase`) 
 ## Further Exploration
 
 - [Knowledge-base subsystem](../../../docs/subsystems/knowledge-base.md) — the listing types and `ctx.knowledgeBase` API.
+- [`dsh-kb-ima`](../kb-ima/README.md) — the IMA provider the desktop bundle mounts.
 - [`dsh-kb-weknora`](../kb-weknora/README.md) — the WeKnora provider.
 - [`dsh-kb-gateway`](../kb-gateway/README.md) — the wire projection.
 

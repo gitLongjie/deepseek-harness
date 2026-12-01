@@ -2,6 +2,7 @@
  * Keep experimental packages outside default installations, runtime imports, and shipped compositions.
  * The one declared exception is a bundle the launcher names in `OPTIONAL_BUNDLES`: shipped for the person to
  * switch on, selected by no shipped template, its own dependency graph outside the default product's.
+ * The dsh CLI and the desktop app may depend on those bundles; neither composition selects them.
  */
 
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
@@ -78,6 +79,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     if (!existsSync(resolve(root, path))) failures.push(`missing default product root ${path}`)
   }
   const cli = directories.get(resolve(root, 'apps/cli'))
+  const desktop = directories.get(resolve(root, 'apps/desktop'))
   if (cli?.manifest.name !== '@deepseek-ai/dsh') {
     failures.push('apps/cli/package.json must identify @deepseek-ai/dsh')
   }
@@ -294,7 +296,8 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     for (const section of RUNTIME_SECTIONS) {
       for (const [name, range] of Object.entries(manifest[section] ?? {})) {
         const target = packages.get(name)
-        if (pkg === cli && section === 'dependencies' && optionalBundles.has(name) && target !== undefined && isExperimental(target)) continue
+        if ((pkg === cli || pkg === desktop) && section === 'dependencies' && optionalBundles.has(name)
+          && target !== undefined && isExperimental(target)) continue
         dependency(name, range, pkg, `${manifest.name} ${section}`)
       }
     }

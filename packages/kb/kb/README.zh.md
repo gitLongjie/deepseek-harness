@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-kb` 声明知识库能力:列出部署的知识服务向所配置凭据暴露的库。库 id 由后端分配且不透明;可见性跟随提供者解析的凭据,列出的库就是部署可读的全部。具体 WeKnora 提供者位于 `dsh-kb-weknora`;消费方是宿主 Remote 网关(`dsh-kb-gateway`)与 Web 客户端的侧边栏知识分区。检索动词在消费方需要时加入本定义。
+`dsh-kb` 声明知识库能力:列出部署的知识服务向所配置凭据暴露的库。库 id 由后端分配且不透明;可见性跟随提供者解析的凭据,列出的库就是部署可读的全部。桌面 bundle 挂载 `dsh-kb-ima`。`dsh-kb-weknora` 是自托管 WeKnora 提供者,当前不挂载。消费方是宿主 Remote 网关(`dsh-kb-gateway`)与 Web 客户端的侧边栏知识分区。检索动词在消费方需要时加入本定义。
 
 ## 目录
 
@@ -28,7 +28,7 @@ kind: "package-reference"
 通过服务定义消费 `ctx.knowledgeBase`;挂载一个提供者来供给它。
 
 ```yaml
-- name: '@deepseek-ai/dsh-kb-weknora'
+- name: '@deepseek-ai/dsh-kb-ima'
 - name: '@deepseek-ai/dsh-kb-gateway'
 ```
 
@@ -64,6 +64,7 @@ kind: "package-reference"
 ## 延伸阅读
 
 - [知识库子系统](../../../docs/subsystems/knowledge-base.zh.md) — 列表类型与 `ctx.knowledgeBase` API。
+- [`dsh-kb-ima`](../kb-ima/README.zh.md) — 桌面 bundle 挂载的 IMA 提供者。
 - [`dsh-kb-weknora`](../kb-weknora/README.zh.md) — WeKnora 提供者。
 - [`dsh-kb-gateway`](../kb-gateway/README.zh.md) — 线面投影。
 

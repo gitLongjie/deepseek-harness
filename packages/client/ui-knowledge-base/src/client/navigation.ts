@@ -12,12 +12,24 @@ import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { defineStore, type StoreInstance } from '@deepseek-ai/dsh-client-store'
 import type { KnowledgeBaseRow } from './contract/slots.ts'
 
+/** The knowledge base a session's answers are limited to. */
+export type KnowledgeAnswerTarget = {
+  readonly id: string
+  readonly name: string
+}
+
 /** Knowledge-page state published to the conversation area. */
 export type KnowledgePageState = {
   /** Whether the knowledge page replaces the session surface. */
   open: boolean
   /** The base whose documents the page's browser pane shows, or undefined while none is picked. */
   base: KnowledgeBaseRow | undefined
+  /** The base the next opened session should answer from, until that session is current. */
+  pendingAnswer: KnowledgeAnswerTarget | undefined
+  /** Session id to the base its answers use. */
+  answers: Readonly<Record<string, KnowledgeAnswerTarget>>
+  /** The base row currently being renamed, or undefined when no rename is open. */
+  renaming?: KnowledgeAnswerTarget
 }
 
 /**
@@ -27,6 +39,11 @@ export type KnowledgePageState = {
 type KnowledgePageActions = {
   setOpen: (draft: KnowledgePageState, open: boolean) => void
   setBase: (draft: KnowledgePageState, base: KnowledgeBaseRow | undefined) => void
+  prepareAnswer: (draft: KnowledgePageState, target: KnowledgeAnswerTarget) => void
+  assignAnswer: (draft: KnowledgePageState, sessionId: string) => void
+  bindAnswer: (draft: KnowledgePageState, sessionId: string, target: KnowledgeAnswerTarget) => void
+  beginRename: (draft: KnowledgePageState, target: KnowledgeAnswerTarget) => void
+  cancelRename: (draft: KnowledgePageState) => void
 }
 
 /**
@@ -37,10 +54,22 @@ export function createKnowledgePageStore(): {
   create(): StoreInstance<KnowledgePageState, KnowledgePageActions>
 } {
   const handle = defineStore({
-    init: (): KnowledgePageState => ({ open: false, base: undefined }),
+    init: (): KnowledgePageState => ({ open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined }),
     actions: {
       setOpen: (d, open: boolean) => { d.open = open },
       setBase: (d, base: KnowledgeBaseRow | undefined) => { d.base = base },
+      prepareAnswer: (d, target: KnowledgeAnswerTarget) => { d.pendingAnswer = target },
+      assignAnswer: (d, sessionId: string) => {
+        const pending = d.pendingAnswer
+        if (pending === undefined) return
+        d.answers = { ...d.answers, [sessionId]: pending }
+        d.pendingAnswer = undefined
+      },
+      bindAnswer: (d, sessionId: string, target: KnowledgeAnswerTarget) => {
+        d.answers = { ...d.answers, [sessionId]: target }
+      },
+      beginRename: (d, target: KnowledgeAnswerTarget) => { d.renaming = target },
+      cancelRename: (d) => { d.renaming = undefined },
     },
   })
   return { create: () => handle.create() }
@@ -63,6 +92,24 @@ export interface UiKnowledge {
    * @param base - the base row to browse.
    */
   openBase(base: KnowledgeBaseRow): void
+  /**
+   * Remember the base the next current session should answer from.
+   * @param target - the base the ask action opened.
+   */
+  prepareAnswer(target: KnowledgeAnswerTarget): void
+  /**
+   * Limit one session's answers to a knowledge base picked in the composer.
+   * @param sessionId - the session whose composer received the pick.
+   * @param target - the base the @ menu inserted.
+   */
+  bindAnswer(sessionId: string, target: KnowledgeAnswerTarget): void
+  /**
+   * Open the rename editor for one base row.
+   * @param target - the base the menu captured.
+   */
+  beginRename(target: KnowledgeAnswerTarget): void
+  /** Close the rename editor without changing the name. */
+  cancelRename(): void
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -112,6 +159,7 @@ export class UiKnowledgeService extends Service implements UiKnowledge {
   closePage(): void {
     this.page.actions.setOpen(false)
     this.page.actions.setBase(undefined)
+    this.page.actions.cancelRename()
   }
 
   closeBase(): void {
@@ -124,6 +172,31 @@ export class UiKnowledgeService extends Service implements UiKnowledge {
   }
 
   /**
+   * Remember the base the next current session should answer from.
+   * @param target - the base the ask action opened.
+   */
+  prepareAnswer(target: KnowledgeAnswerTarget): void {
+    this.page.actions.prepareAnswer(target)
+  }
+
+  /**
+   * Limit one session's answers to a knowledge base picked in the composer.
+   * @param sessionId - the session whose composer received the pick.
+   * @param target - the base the @ menu inserted.
+   */
+  bindAnswer(sessionId: string, target: KnowledgeAnswerTarget): void {
+    this.page.actions.bindAnswer(sessionId, target)
+  }
+
+  beginRename(target: KnowledgeAnswerTarget): void {
+    this.page.actions.beginRename(target)
+  }
+
+  cancelRename(): void {
+    this.page.actions.cancelRename()
+  }
+
+  /**
    * Any current-Session change — open, archive-clear, or New Session — closes
    * the page, so the Session surface is never found hidden under it.
    * @returns the subscription disposer.
@@ -132,6 +205,7 @@ export class UiKnowledgeService extends Service implements UiKnowledge {
     let last = mainViewSessionId(this.sessions.list.getSnapshot())
     const dispose = this.sessions.list.subscribe(() => {
       const current = mainViewSessionId(this.sessions.list.getSnapshot())
+      if (current !== undefined) this.page.actions.assignAnswer(current)
       if (current === last) return
       last = current
       this.closePage()

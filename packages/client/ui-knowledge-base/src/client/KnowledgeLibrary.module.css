@@ -54,6 +54,73 @@
   text-decoration: underline;
 }
 
+.createButton,
+.createSubmit,
+.createCancel {
+  flex: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.createButton:hover,
+.createSubmit:hover,
+.createCancel:hover {
+  text-decoration: underline;
+}
+
+.createCancel {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.createForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+
+.createField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.createLabel {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.createInput {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+}
+
+.createActions {
+  display: flex;
+  gap: 12px;
+}
+
+.renameForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+
+
 .listBody {
   flex: 1;
   min-height: 0;
@@ -66,6 +133,7 @@
   padding: 8px;
   font-size: 13px;
   line-height: 20px;
+  overflow-wrap: anywhere;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -87,16 +155,57 @@
 .baseRow {
   display: flex;
   align-items: center;
+  gap: 2px;
   width: 100%;
-  border: none;
+  box-sizing: border-box;
   border-radius: 8px;
-  padding: 0 10px;
+  padding: 0 4px 0 0;
   height: 36px;
   background: transparent;
-  cursor: pointer;
   user-select: none;
-  text-align: left;
   color: var(--dsw-alias-label-primary);
+}
+
+.baseOpen {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border: none;
+  border-radius: 8px;
+  padding: 0 4px 0 10px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.rowMenu {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.rowMenu:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .rowMenu:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 .baseRow + .baseRow {
@@ -104,6 +213,10 @@
 }
 
 .baseRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.baseRowMenu {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 

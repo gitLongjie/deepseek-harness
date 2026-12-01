@@ -61,6 +61,12 @@
     - id: geo-admin
       name: '@deepseek-ai/dsh-tool-geo-admin/settings'
 
+    - id: nextcore-reports
+      name: '@deepseek-ai/dsh-nextcore-connector'
+      config:
+        baseUrl: !!js "process.env.NEXTCORE_REPORTS_URL || 'https://robot.qijiezn.cn/api'"
+        organizationId: !!js process.env.NEXTCORE_REPORTS_ORG_ID
+
     # FIXME(host-settings): the h3-video settings entry awaits a re-port.
 
     # Video workbench, host half: the read-only projects/file routes over the
@@ -140,17 +146,16 @@
     - id: expert-hub
       name: '@deepseek-ai/dsh-expert-hub'
 
-    # Enterprise knowledge base: the WeKnora provider lists the bases the
-    # configured credential can see, and the Remote gateway projects them for
-    # the client's knowledge page. The connection stays deliberately unset
-    # here: baseUrl/tenantId/webUiUrl resolve through the trusted
-    # environment layer ($WEKNORA_BASE_URL et al. — the desktop launcher
-    # injects the OEM file's knowledgeBase section there) before the local
-    # default, and the key always lives under the WEKNORA_API_KEY credential
-    # reference. Remove both rows (plus `ui-knowledge-base` below) to turn
-    # the surface off.
-    - id: kb-weknora
-      name: '@deepseek-ai/dsh-kb-weknora'
+    # Enterprise knowledge base: the IMA provider lists the bases the
+    # configured OpenAPI credential can see, and the Remote gateway projects
+    # them for the client's knowledge page. The connection stays unset here:
+    # baseUrl resolves through $IMA_OPENAPI_BASE_URL, then https://ima.qq.com,
+    # and the client id / key resolve through IMA_OPENAPI_CLIENTID and
+    # IMA_OPENAPI_APIKEY, then ~/.config/ima. The WeKnora provider is not
+    # mounted. Remove both rows (plus `ui-knowledge-base` below) to turn the
+    # surface off.
+    - id: kb-ima
+      name: '@deepseek-ai/dsh-kb-ima'
       config:
         requestTimeoutMs: 15000
         maxResponseBytes: 8388608
@@ -430,7 +435,7 @@
 
 
     # The sidebar's knowledge-base section (above the workspace region);
-    # `kb-weknora` / `kb-gateway` above feed it. Remove this entry to turn
+    # `kb-ima` / `kb-gateway` above feed it. Remove this entry to turn
     # the surface off; the region renders without the section.
     - id: ui-knowledge-base
       name: '@deepseek-ai/dsh-client-ui-knowledge-base'

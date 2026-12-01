@@ -1105,6 +1105,9 @@ importers:
       '@deepseek-ai/dsh-deque':
         specifier: workspace:*
         version: link:../../packages/util/deque
+      '@deepseek-ai/dsh-experimental-voice-input-bundle':
+        specifier: workspace:*
+        version: link:../../packages/experimental/voice-input-bundle
       '@deepseek-ai/dsh-expert-publish':
         specifier: workspace:*
         version: link:../../packages/preset/expert-publish
@@ -1186,9 +1189,9 @@ importers:
       '@deepseek-ai/dsh-kb-gateway':
         specifier: workspace:*
         version: link:../../packages/kb/kb-gateway
-      '@deepseek-ai/dsh-kb-weknora':
+      '@deepseek-ai/dsh-kb-ima':
         specifier: workspace:*
-        version: link:../../packages/kb/kb-weknora
+        version: link:../../packages/kb/kb-ima
       '@deepseek-ai/dsh-launch-environment':
         specifier: workspace:*
         version: link:../../packages/util/launch-environment
@@ -4204,9 +4207,9 @@ importers:
       '@deepseek-ai/dsh-kb-gateway':
         specifier: workspace:*
         version: link:../../kb/kb-gateway
-      '@deepseek-ai/dsh-kb-weknora':
+      '@deepseek-ai/dsh-kb-ima':
         specifier: workspace:*
-        version: link:../../kb/kb-weknora
+        version: link:../../kb/kb-ima
       '@deepseek-ai/dsh-launch-environment':
         specifier: workspace:*
         version: link:../../util/launch-environment
@@ -4222,6 +4225,9 @@ importers:
       '@deepseek-ai/dsh-message-quotes':
         specifier: workspace:*
         version: link:../../session/message-quotes
+      '@deepseek-ai/dsh-nextcore-connector':
+        specifier: workspace:*
+        version: link:../../mcp/nextcore-connector
       '@deepseek-ai/dsh-office-to-pdf':
         specifier: workspace:*
         version: link:../../document/office-to-pdf
@@ -5800,6 +5806,9 @@ importers:
       '@deepseek-ai/dsh-client-test-runtime':
         specifier: workspace:^
         version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-context-menu':
+        specifier: workspace:^
+        version: link:../ui-context-menu
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:^
         version: link:../ui-conversation
@@ -7107,9 +7116,18 @@ importers:
       '@deepseek-ai/dsh-client-locale':
         specifier: workspace:*
         version: link:../locale
+      '@deepseek-ai/dsh-client-store':
+        specifier: workspace:*
+        version: link:../store
       '@deepseek-ai/dsh-client-test-runtime':
         specifier: workspace:*
         version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-conversation':
+        specifier: workspace:*
+        version: link:../ui-conversation
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
       '@deepseek-ai/dsh-client-ui-renderer':
         specifier: workspace:*
         version: link:../ui-renderer
@@ -14527,6 +14545,28 @@ importers:
         specifier: workspace:^
         version: link:../../typert/protocol
 
+  packages/kb/kb-ima:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-credentials':
+        specifier: workspace:^
+        version: link:../../credentials/credentials
+      '@deepseek-ai/dsh-kb':
+        specifier: workspace:^
+        version: link:../kb
+      '@deepseek-ai/dsh-launch-environment':
+        specifier: workspace:^
+        version: link:../../util/launch-environment
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+
   packages/kb/kb-weknora:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -15332,6 +15372,28 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
+
+  packages/mcp/nextcore-connector:
+    dependencies:
+      '@deepseek-ai/dsh-credentials':
+        specifier: workspace:*
+        version: link:../../credentials/credentials
+      '@deepseek-ai/dsh-mcp-client':
+        specifier: workspace:*
+        version: link:../mcp-client
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+      '@modelcontextprotocol/client':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@modelcontextprotocol/server':
+        specifier: 2.2.0
+        version: 2.2.0
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
 
   packages/plan/plan-mode:
     dependencies:

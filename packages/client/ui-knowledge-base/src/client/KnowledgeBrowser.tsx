@@ -6,7 +6,7 @@
  * search, and state conventions mirror the sidebar rows so the surfaces read
  * as one feature.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   IconChevronLeftOutline14, IconChevronRightOutline14, IconLibraryOutline16, IconSearchOutline16,
@@ -14,9 +14,45 @@ import {
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { KnowledgeDocumentRow } from './contract/slots.ts'
 import css from './KnowledgeBrowser.module.css'
+import answerCss from './KnowledgeAnswer.module.css'
 
 /** Backend filter debounce for the keyword input. */
 const SEARCH_DEBOUNCE_MS = 300
+
+/** The message a failed read carries. An empty rejection keeps the locale fallback. */
+function reportedFailure(error: unknown): string {
+  return error instanceof Error && error.message !== '' ? error.message : ''
+}
+
+/**
+ * The title the reader shows. A content title that is only the document id
+ * keeps the name the list already displayed.
+ * @param content - the loaded page, when the read has finished.
+ * @param doc - the row that was opened.
+ * @returns the title text.
+ */
+function readerTitle(
+  content: { title: string } | undefined,
+  doc: KnowledgeDocumentRow,
+): string {
+  if (content !== undefined && content.title !== '' && content.title !== doc.id) return content.title
+  return doc.title
+}
+
+/**
+ * Encode a picked file as standard base64.
+ * @param file - the file the picker returned.
+ * @returns the base64 body, without a data-URL prefix.
+ */
+async function fileBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  const step = 0x2000
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + step))
+  }
+  return btoa(binary)
+}
 
 /** Locale seat shape of the pane: knowledge keys with substitution params. */
 type PaneTranslate = TranslateNS<'knowledge'>
@@ -64,6 +100,11 @@ export interface KnowledgeBrowserProps {
     page: number
     pageSize: number
   }>
+  /**
+   * Upload one file into this base.
+   * @param file - the file name and its base64 body, without a data-URL prefix.
+   */
+  onUpload: (file: { fileName: string; dataBase64: string }) => Promise<void>
   /** The header's ask action: start a New Session grounded in this base. */
   onAsk: () => void
   /** The header's back action: return to the base list. */
@@ -81,6 +122,7 @@ export function KnowledgeBrowser({
   base,
   listDocuments,
   readDocument,
+  onUpload,
   onAsk,
   onClose,
   t,
@@ -88,13 +130,16 @@ export function KnowledgeBrowser({
   // undefined = the read for the current keyword is in flight; error switches
   // the table for a retry row until a read succeeds.
   const [documents, setDocuments] = useState<readonly KnowledgeDocumentRow[] | undefined>(undefined)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [query, setQuery] = useState('')
   const [searchExpanded, setSearchExpanded] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   // The document under read (double-clicked row); undefined shows the table.
   const [reading, setReading] = useState<KnowledgeDocumentRow | undefined>(undefined)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
 
   useEffect(() => {
     const reader = new AbortController()
@@ -103,11 +148,11 @@ export function KnowledgeBrowser({
         .then((page) => {
           if (reader.signal.aborted) return
           setDocuments(page.documents)
-          setLoadError(false)
+          setLoadError(null)
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (reader.signal.aborted) return
-          setLoadError(true)
+          setLoadError(reportedFailure(error))
         })
     }, query === '' ? 0 : SEARCH_DEBOUNCE_MS)
     return () => {
@@ -117,9 +162,25 @@ export function KnowledgeBrowser({
   }, [base.id, query, listDocuments, reloadToken])
 
   const retry = useCallback(() => {
-    setLoadError(false)
+    setLoadError(null)
     setReloadToken(token => token + 1)
   }, [])
+
+  const upload = useCallback(async (list: FileList | null) => {
+    const file = list === null || list.length === 0 ? undefined : list[0]
+    if (file === undefined) return
+    setUploading(true)
+    setUploadError(null)
+    try {
+      await onUpload({ fileName: file.name, dataBase64: await fileBase64(file) })
+      setReloadToken(token => token + 1)
+    } catch (error: unknown) {
+      setUploadError(reportedFailure(error))
+    } finally {
+      setUploading(false)
+      if (fileInput.current !== null) fileInput.current.value = ''
+    }
+  }, [onUpload])
 
   // A document under read replaces the table; back returns to it.
   if (reading !== undefined) {
@@ -176,6 +237,22 @@ export function KnowledgeBrowser({
             />
           </div>
         </div>
+        <input
+          ref={fileInput}
+          className={css.fileInput}
+          type="file"
+          aria-label={t('browser.upload')}
+          onChange={(event) => { void upload(event.currentTarget.files) }}
+        />
+        <button
+          type="button"
+          className={css.askButton}
+          disabled={uploading}
+          onClick={() => { fileInput.current?.click() }}
+        >
+          {uploading ? t('browser.uploading') : t('browser.upload')}
+        </button>
+        <span className={answerCss.hint}>{t('browser.answering', { name: base.name })}</span>
         <button
           type="button"
           className={css.askButton}
@@ -184,6 +261,9 @@ export function KnowledgeBrowser({
           {t('browser.ask')}
         </button>
       </div>
+      {uploadError !== null && uploadError !== '' && (
+        <div className={css.statusRow}>{uploadError}</div>
+      )}
 
       <div className={css.tableHead}>
         <span className={css.columnName}>{t('column.name')}</span>
@@ -192,16 +272,16 @@ export function KnowledgeBrowser({
       </div>
 
       <div className={css.tableBody}>
-        {loadError && (
+        {loadError !== null && (
           <div className={css.statusRow}>
-            <span>{t('error.message')}</span>
+            <span>{loadError !== '' ? loadError : t('error.message')}</span>
             <button type="button" className={css.retryButton} onClick={() => { retry() }}>
               {t('error.retry')}
             </button>
           </div>
         )}
-        {!loadError && documents === undefined && <div className={css.statusRow}>{t('loading')}</div>}
-        {!loadError && documents !== undefined && visible.length === 0 && (
+        {loadError === null && documents === undefined && <div className={css.statusRow}>{t('loading')}</div>}
+        {loadError === null && documents !== undefined && visible.length === 0 && (
           <div className={css.statusRow}>{query.trim() === '' ? t('empty.documents') : t('empty.noMatches')}</div>
         )}
         {visible.map(doc => (
@@ -242,6 +322,39 @@ interface DocumentContentPage {
   readonly pageSize: number
 }
 
+/** A picture embedded in a Word body, carried as a data URL marker. */
+const DOCUMENT_IMAGE = /\[\[dsh-image:(data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)\]\]/g
+
+/**
+ * Render one content block, splitting Word picture markers into images.
+ * @param props - the block text and the image alt text.
+ * @returns the paragraphs and images in document order.
+ */
+function ReaderChunk({ content, imageAlt }: { content: string; imageAlt: string }) {
+  const nodes: ReactNode[] = []
+  const pattern = new RegExp(DOCUMENT_IMAGE.source, 'g')
+  let last = 0
+  let key = 0
+  let match = pattern.exec(content)
+  while (match !== null) {
+    const index = match.index
+    if (index > last) {
+      const text = content.slice(last, index)
+      if (text.trim() !== '') {
+        nodes.push(<p key={key} className={css.readerChunk}>{text}</p>)
+        key += 1
+      }
+    }
+    nodes.push(<img key={key} className={css.readerImage} alt={imageAlt} src={match[1]} />)
+    key += 1
+    last = index + match[0].length
+    match = pattern.exec(content)
+  }
+  const tail = content.slice(last)
+  if (tail.trim() !== '') nodes.push(<p key={key} className={css.readerChunk}>{tail}</p>)
+  return <>{nodes}</>
+}
+
 /** Props of the document reader pane. */
 export interface DocumentReaderProps {
   /** The double-clicked document row. */
@@ -274,7 +387,7 @@ export function DocumentReader({
   // undefined = the page read is in flight; error switches the body for a
   // retry row until a read succeeds.
   const [content, setContent] = useState<DocumentContentPage | undefined>(undefined)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
@@ -283,17 +396,17 @@ export function DocumentReader({
       .then((result) => {
         if (reader.signal.aborted) return
         setContent(result)
-        setLoadError(false)
+        setLoadError(null)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (reader.signal.aborted) return
-        setLoadError(true)
+        setLoadError(reportedFailure(error))
       })
     return () => { reader.abort() }
   }, [doc.id, page, readDocument, reloadToken])
 
   const retry = () => {
-    setLoadError(false)
+    setLoadError(null)
     setReloadToken(token => token + 1)
   }
 
@@ -310,7 +423,7 @@ export function DocumentReader({
         >
           <IconChevronLeftOutline14 size={14} />
         </button>
-        <span className={css.browserTitle}>{content?.title ?? doc.title}</span>
+        <span className={css.browserTitle}>{readerTitle(content, doc)}</span>
         {content?.sourceUrl !== undefined && (
           <a className={css.sourceLink} href={content.sourceUrl} target="_blank" rel="noreferrer">
             {t('reader.source')}
@@ -340,23 +453,23 @@ export function DocumentReader({
       </div>
 
       <div className={css.readerBody}>
-        {loadError && (
+        {loadError !== null && (
           <div className={css.statusRow}>
-            <span>{t('error.message')}</span>
+            <span>{loadError !== '' ? loadError : t('error.message')}</span>
             <button type="button" className={css.retryButton} onClick={() => { retry() }}>
               {t('error.retry')}
             </button>
           </div>
         )}
-        {!loadError && content === undefined && <div className={css.statusRow}>{t('loading')}</div>}
-        {!loadError && content !== undefined && content.chunks.length === 0 && (
+        {loadError === null && content === undefined && <div className={css.statusRow}>{t('loading')}</div>}
+        {loadError === null && content !== undefined && content.chunks.length === 0 && (
           <div className={css.statusRow}>{t('reader.empty')}</div>
         )}
         {content?.summary !== undefined && (
           <p className={css.readerSummary}>{content.summary}</p>
         )}
         {content?.chunks.map(chunk => (
-          <p key={chunk.index} className={css.readerChunk}>{chunk.content}</p>
+          <ReaderChunk key={chunk.index} content={chunk.content} imageAlt={t('reader.image')} />
         ))}
       </div>
     </div>

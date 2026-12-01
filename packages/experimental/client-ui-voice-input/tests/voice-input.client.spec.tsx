@@ -9,7 +9,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SpeechPreparationState, SpeechProviderId, Transcript } from '@deepseek-ai/dsh-experimental-speech-to-text/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { VoiceInput, type VoiceInputProps } from '../src/client/VoiceInput.tsx'
-import { RecordingError, Recording } from '../src/client/audio.ts'
+import { encodeWave, RecordingError, Recording } from '../src/client/audio.ts'
 import type { SpeechReadiness } from '../src/client/readiness.ts'
 import { zh } from '../src/client/locales.ts'
 import { captureFixture } from './audio-fixture.client.ts'
@@ -334,6 +334,209 @@ it.each<SpeechPreparationState>([
   expect(b.props.prepare).not.toHaveBeenCalled()
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: zh['setupPrompt.details'] }))
   expect(b.props.openSettings).toHaveBeenCalledOnce()
+})
+
+const sentence = (): Uint8Array<ArrayBuffer> => encodeWave(new Float32Array(8))
+
+it('inserts each paused sentence while recording and the trailing sentence on stop', async () => {
+  const b = fixture()
+  const queued = [sentence(), sentence()]
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockImplementation(() => queued.shift())
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(sentence())
+  b.transcribe
+    .mockResolvedValueOnce({ ok: true, value: { ...transcript, text: '第一句' } })
+    .mockResolvedValueOnce({ ok: true, value: { ...transcript, text: ' 第二句 ' } })
+    .mockResolvedValueOnce({ ok: true, value: { ...transcript, text: '第三句' } })
+  await start()
+  await waitFor(() => { expect(b.inputActions.insertText).toHaveBeenCalledTimes(2) })
+  expect(screen.getByRole('button', { name: zh.stop })).toBeTruthy()
+  expect(b.inputActions.insertText).toHaveBeenNthCalledWith(1, '第一句', { start: 3, end: 3, draftRev: 1 })
+  expect(b.inputActions.insertText).toHaveBeenNthCalledWith(2, ' 第二句', expect.anything())
+  stop()
+  await waitFor(() => { expect(b.inputActions.insertText).toHaveBeenLastCalledWith(' 第三句', expect.anything()) })
+  expect(b.capture.stop).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: zh.start })).toBeTruthy()
+})
+
+it('reports no speech when a live recording never closes a sentence', async () => {
+  const b = fixture()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockReturnValue(undefined)
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  await start(); stop()
+  expect((await screen.findByRole('status')).textContent).toBe(zh.empty)
+  expect(b.transcribe).not.toHaveBeenCalled()
+  expect(b.capture.stop).not.toHaveBeenCalled()
+})
+
+it.each(['service', 'throw', 'conflict', 'large'])('stops live dictation on %s without a trailing sentence', async (kind) => {
+  const b = fixture()
+  let remaining = 1
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockImplementation(() => remaining-- > 0
+    ? encodeWave(new Float32Array(kind === 'large' ? 40 : 8)) : undefined)
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  if (kind === 'service') b.transcribe.mockResolvedValueOnce({ ok: false, error: new RemoteError('gateway/internal', 'offline', {}) })
+  if (kind === 'throw') b.transcribe.mockRejectedValueOnce(new Error('decode failed'))
+  if (kind === 'conflict') b.inputActions.insertText.mockReturnValue(false)
+  await start()
+  if (kind === 'conflict') expect(await screen.findByRole('button', { name: zh.insert })).toBeTruthy()
+  else expect((await screen.findByRole('status')).textContent).toBe(kind === 'service' ? '语音识别失败：offline'
+    : kind === 'throw' ? '语音识别失败：decode failed' : zh.tooLarge)
+  expect(b.capture.finishUtterance).not.toHaveBeenCalled()
+  if (kind === 'conflict') expect(b.inputActions.insertText).toHaveBeenCalledOnce()
+  else expect(b.inputActions.insertText).not.toHaveBeenCalled()
+})
+
+it('ignores a blank sentence and still inserts the next one', async () => {
+  const b = fixture()
+  const queued = [sentence(), sentence()]
+  const held = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockImplementation(() => queued.shift())
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  b.transcribe
+    .mockResolvedValueOnce({ ok: true, value: { ...transcript, text: '   ' } })
+    .mockReturnValueOnce(held.promise)
+  await start()
+  await waitFor(() => { expect(b.transcribe).toHaveBeenCalledTimes(2) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 250) }) })
+  fireEvent.click(screen.getByRole('button', { name: zh.stop }))
+  held.resolve({ ok: true, value: { ...transcript, text: '句尾' } })
+  await waitFor(() => { expect(b.inputActions.insertText).toHaveBeenCalledWith('句尾', expect.anything()) })
+})
+
+it('transcribes a sentence queued at the moment recording stops', async () => {
+  const b = fixture()
+  let stopped = false
+  const pending = [sentence()]
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockImplementation(() => stopped ? pending.shift() : undefined)
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  b.transcribe.mockResolvedValueOnce({ ok: true, value: { ...transcript, text: '补句' } })
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: zh.stop }))
+  stopped = true
+  await waitFor(() => { expect(b.inputActions.insertText).toHaveBeenCalledWith('补句', expect.anything()) })
+})
+
+it('keeps a sentence that finishes after Stop and drops one whose recognition fails', async () => {
+  const kept = fixture()
+  const keptAudio = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(kept.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(kept.capture, 'takeUtterance').mockReturnValueOnce(sentence())
+  vi.spyOn(kept.capture, 'finishUtterance').mockReturnValue(undefined)
+  kept.transcribe.mockReturnValueOnce(keptAudio.promise)
+  await start()
+  await waitFor(() => { expect(kept.transcribe).toHaveBeenCalledOnce() })
+  stop()
+  keptAudio.resolve({ ok: true, value: { ...transcript, text: '第一句' } })
+  await waitFor(() => { expect(kept.inputActions.insertText).toHaveBeenCalledWith('第一句', expect.anything()) })
+  cleanup()
+  const failed = fixture()
+  const failedAudio = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(failed.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(failed.capture, 'takeUtterance').mockReturnValueOnce(sentence())
+  vi.spyOn(failed.capture, 'finishUtterance').mockReturnValue(undefined)
+  failed.transcribe.mockReturnValueOnce(failedAudio.promise)
+  await start()
+  await waitFor(() => { expect(failed.transcribe).toHaveBeenCalledOnce() })
+  stop()
+  failedAudio.resolve({ ok: false, error: new RemoteError('gateway/internal', 'offline', {}) })
+  expect((await screen.findByRole('status')).textContent).toBe('语音识别失败：offline')
+})
+
+it.each(['stop', 'stale'])('reports a flushed sentence that %s while recording ends', async (kind) => {
+  const b = fixture()
+  let stopped = false
+  const pending = [sentence()]
+  const result = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockImplementation(() => stopped ? pending.shift() : undefined)
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  b.transcribe.mockReturnValueOnce(result.promise)
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: zh.stop }))
+  stopped = true
+  await waitFor(() => { expect(b.transcribe).toHaveBeenCalledOnce() })
+  if (kind === 'stale') b.view.rerender(<VoiceInput {...b.props} sessionId={'two' as SessionId} />)
+  result.resolve(kind === 'stop'
+    ? { ok: false, error: new RemoteError('gateway/internal', 'offline', {}) }
+    : { ok: true, value: transcript })
+  if (kind === 'stop') expect((await screen.findByRole('status')).textContent).toBe('语音识别失败：offline')
+  else { await act(async () => {}); expect(b.inputActions.insertText).not.toHaveBeenCalled() }
+})
+
+it.each(['stop', 'stale'])('reports the trailing sentence that %s', async (kind) => {
+  const b = fixture()
+  const result = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockReturnValue(undefined)
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(sentence())
+  b.transcribe.mockReturnValueOnce(result.promise)
+  await start(); stop()
+  await waitFor(() => { expect(b.transcribe).toHaveBeenCalledOnce() })
+  if (kind === 'stale') b.view.rerender(<VoiceInput {...b.props} sessionId={'two' as SessionId} />)
+  result.resolve(kind === 'stop'
+    ? { ok: false, error: new RemoteError('gateway/internal', 'offline', {}) }
+    : { ok: true, value: transcript })
+  if (kind === 'stop') expect((await screen.findByRole('status')).textContent).toBe('语音识别失败：offline')
+  else { await act(async () => {}); expect(b.inputActions.insertText).not.toHaveBeenCalled() }
+})
+
+it('ignores a sentence cancelled before recognition starts and a rejection after cancel', async () => {
+  const cancelled = fixture()
+  vi.spyOn(cancelled.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(cancelled.capture, 'takeUtterance').mockImplementation(() => {
+    queueMicrotask(() => { fireEvent.click(screen.getByRole('button', { name: zh.cancel })) })
+    return sentence()
+  })
+  await start()
+  await screen.findByRole('button', { name: zh.start })
+  expect(cancelled.transcribe).not.toHaveBeenCalled()
+  cleanup()
+  const rejected = fixture()
+  vi.spyOn(rejected.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(rejected.capture, 'takeUtterance').mockReturnValueOnce(sentence())
+  rejected.transcribe.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+    queueMicrotask(() => { fireEvent.click(screen.getByRole('button', { name: zh.cancel })) })
+    queueMicrotask(() => { reject(new Error('aborted')) })
+  }))
+  await start()
+  await screen.findByRole('button', { name: zh.start })
+  expect(rejected.inputActions.insertText).not.toHaveBeenCalled()
+  expect(screen.queryByText('语音识别失败：aborted')).toBeNull()
+})
+
+it('drops recognition that finishes after the microphone disconnects', async () => {
+  const b = fixture()
+  const pending = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockReturnValueOnce(sentence())
+  vi.spyOn(b.capture, 'finishUtterance').mockReturnValue(undefined)
+  b.transcribe.mockReturnValueOnce(pending.promise)
+  await start()
+  await waitFor(() => { expect(b.transcribe).toHaveBeenCalledOnce() })
+  const failed = b.capture.start.mock.calls[0]?.[0]
+  failed?.(new RecordingError('interrupted'))
+  pending.resolve({ ok: true, value: transcript })
+  await act(async () => {})
+  expect(screen.getByRole('status').textContent).toBe(zh.interrupted)
+  expect(b.inputActions.insertText).not.toHaveBeenCalled()
+})
+
+it('drops a live sentence that finishes after the Session changes', async () => {
+  const b = fixture(), result = Promise.withResolvers<RemoteResult<Transcript>>()
+  vi.spyOn(b.capture, 'liveUtterances').mockReturnValue(true)
+  vi.spyOn(b.capture, 'takeUtterance').mockReturnValueOnce(sentence())
+  b.transcribe.mockReturnValueOnce(result.promise)
+  await start()
+  await waitFor(() => { expect(b.transcribe).toHaveBeenCalledOnce() })
+  b.view.rerender(<VoiceInput {...b.props} sessionId={'two' as SessionId} />)
+  result.resolve({ ok: true, value: transcript })
+  await act(async () => {})
+  expect(b.inputActions.insertText).not.toHaveBeenCalled()
 })
 
 it('offers no plugin details from setup guidance while the Plugins page navigation is absent', () => {

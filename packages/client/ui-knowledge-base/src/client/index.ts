@@ -19,11 +19,14 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls the Session root standard-props merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import { UiKnowledgeService } from './navigation.ts'
 import type { KnowledgeBaseRow } from './contract/slots.ts'
 import {
   KnowledgeLibrary,
 } from './KnowledgeLibrary.tsx'
+import { KnowledgeAnswerLabel } from './KnowledgeAnswerLabel.tsx'
+import { knowledgeMentionSource } from './mention.ts'
 import { KnowledgeNav } from './KnowledgeNav.tsx'
 import { en, zh, type KnowledgeKey } from './locales.ts'
 
@@ -49,7 +52,7 @@ export const NS = 'knowledge'
  * to this one is NOT constrained: apply therefore depends on each declaration
  * through `slots.inject()` instead of assuming order.
  */
-export const inject = ['slots', 'locale', 'remote', 'remote.knowledgeBase', 'layout', 'uiWorkspace', 'sessions']
+export const inject = ['slots', 'locale', 'remote', 'remote.knowledgeBase', 'layout', 'uiWorkspace', 'sessions', 'contextMenus']
 
 /**
  * Register the nav row and the page once their slot declarations are on the
@@ -58,10 +61,39 @@ export const inject = ['slots', 'locale', 'remote', 'remote.knowledgeBase', 'lay
  * @param ctx - client root context.
  */
 export function apply(ctx: Context): void {
-  const workspaceNavigation = ctx.get('uiWorkspace') as unknown as { startSession(workspaceId?: unknown): void }
+  const contextMenus = ctx.get('contextMenus') as ContextMenus
+  const workspaceNavigation = ctx.get('uiWorkspace') as unknown as {
+    startSession(workspaceId?: unknown, options?: { prompt?: string; whenDraftExists?: 'replace' | 'append' | 'keep' }): void
+  }
   const sessions = ctx.get('sessions') as ISessions
   const uiKnowledge = new UiKnowledgeService(ctx, sessions, ctx.layout)
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-knowledge-base: dictionaries')
+  ctx.inject(['inputTriggers'], (triggerCtx) => {
+    const inputTriggers = triggerCtx.get('inputTriggers') as {
+      registerSource(source: ReturnType<typeof knowledgeMentionSource>): () => void
+    }
+    const source = knowledgeMentionSource({
+      listBases: async (signal) => {
+        const list = await call('knowledgeBase.list', () => ctx.remote.knowledgeBase.list())
+        if (signal.aborted) return []
+        return list.bases
+      },
+      bind: (sessionId, base) => { uiKnowledge.bindAnswer(sessionId, base) },
+      prompt: base => ctx.locale.bind(NS)('ask.prompt', base),
+      section: () => ctx.locale.bind(NS)('section.knowledge'),
+    })
+    triggerCtx.effect(() => inputTriggers.registerSource(source), 'ui-knowledge-base: @ source')
+  })
+  ctx.effect(() => contextMenus.register({
+    id: 'knowledge.rename',
+    target: 'knowledgeBase',
+    order: 10,
+    resolve: target => [{
+      id: 'rename',
+      label: ctx.locale.bind(NS)('rename.action'),
+      run: () => { uiKnowledge.beginRename({ id: target.id, name: target.name }) },
+    }],
+  }), 'ui-knowledge-base: rename menu')
 
   type CallResult<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
   const call = async <T>(namespace: string, operation: () => Promise<CallResult<T>>): Promise<T> => {
@@ -78,13 +110,19 @@ export function apply(ctx: Context): void {
 
   const pageInjected = () => ({
     load: async () => {
-      // A describe failure degrades to a hidden manage action; only a list
-      // failure turns the page into its retry state.
-      const [list, describe] = await Promise.all([
-        call('knowledgeBase.list', () => ctx.remote.knowledgeBase.list()),
-        call('knowledgeBase.describe', () => ctx.remote.knowledgeBase.describe()).catch(() => ({ webUiUrl: null })),
-      ])
-      return { bases: list.bases, webUiUrl: describe.webUiUrl }
+      // A describe failure degrades to a hidden manage action. A list failure
+      // still carries that console URL so the retry row can open it.
+      const webUiUrl = await call('knowledgeBase.describe', () => ctx.remote.knowledgeBase.describe())
+        .then(describe => describe.webUiUrl)
+        .catch(() => null)
+      try {
+        const list = await call('knowledgeBase.list', () => ctx.remote.knowledgeBase.list())
+        return { bases: list.bases, webUiUrl }
+      } catch (error) {
+        const failure = error instanceof Error ? error : new Error('knowledgeBase.list failed')
+        Object.assign(failure, { webUiUrl })
+        throw failure
+      }
     },
     listDocuments: async (baseId: string, keyword?: string) => {
       const page = await call('knowledgeBase.listDocuments', () => ctx.remote.knowledgeBase.listDocuments({
@@ -100,17 +138,63 @@ export function apply(ctx: Context): void {
       }))
       return content
     },
-    startSession: () => {
-      // The session watcher in UiKnowledgeService closes the page on the
-      // resulting navigation; the explicit close keeps the intent local.
+    uploadDocument: async (baseId: string, file: { fileName: string; dataBase64: string }) => {
+      await call('knowledgeBase.uploadDocument', () => ctx.remote.knowledgeBase.uploadDocument({
+        baseId: baseId as never,
+        fileName: file.fileName,
+        dataBase64: file.dataBase64,
+      }))
+    },
+    createBase: async (input: { name: string; description?: string }) => {
+      const created = await call('knowledgeBase.create', () => ctx.remote.knowledgeBase.create({
+        name: input.name,
+        ...(input.description === undefined ? {} : { description: input.description }),
+      }))
+      return {
+        id: created.id,
+        name: created.name,
+        ...(created.description === undefined ? {} : { description: created.description }),
+      }
+    },
+    renameBase: async (input: { id: string; name: string; currentName?: string }) => {
+      const renamed = await call('knowledgeBase.rename', () => ctx.remote.knowledgeBase.rename({
+        id: input.id as never,
+        name: input.name,
+        ...(input.currentName === undefined ? {} : { currentName: input.currentName }),
+      }))
+      return { id: renamed.id, name: renamed.name }
+    },
+    cancelRename: () => { uiKnowledge.cancelRename() },
+    openBaseMenu: (id: string, name: string, point: { x: number; y: number }) => {
+      const target = contextMenus.active.getSnapshot()
+      if (target?.kind === 'knowledgeBase' && target.value.id === id) contextMenus.close()
+      else contextMenus.open({ kind: 'knowledgeBase', value: { id, name } }, point)
+    },
+    startSession: (base: KnowledgeBaseRow) => {
+      // The prompt names the base in the composer. The header label keeps the name
+      // after the page closes on the new session.
+      uiKnowledge.prepareAnswer({ id: base.id, name: base.name })
       uiKnowledge.closePage()
-      workspaceNavigation.startSession()
+      workspaceNavigation.startSession(undefined, {
+        prompt: ctx.locale.bind(NS)('ask.prompt', { name: base.name, id: base.id }),
+        whenDraftExists: 'replace',
+      })
     },
     closeBase: () => { uiKnowledge.closeBase() },
     openBase: (base: KnowledgeBaseRow) => { uiKnowledge.openBase(base) },
-    hooks: { view: uiKnowledge.view },
+    hooks: { view: uiKnowledge.view, contextMenuTarget: contextMenus.active },
   })
 
+  ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register(
+    {
+      name: 'conversation.session.header.actions',
+      id: 'knowledge-answer',
+      order: 30,
+      inject: () => ({ hooks: { view: uiKnowledge.view } }),
+      locale: NS,
+    },
+    KnowledgeAnswerLabel,
+  ))
   ctx.slots.inject('sidebar.knowledge', () => ctx.slots.register(
     {
       name: 'sidebar.knowledge',

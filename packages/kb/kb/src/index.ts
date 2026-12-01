@@ -1,7 +1,8 @@
 /**
  * Knowledge-base Service Definition: listing the bases a deployment's
  * enterprise knowledge service exposes. The concrete WeKnora provider lives
- * in `@deepseek-ai/dsh-kb-weknora`; consumers are the host Remote gateway
+ * in `@deepseek-ai/dsh-kb-ima` (the desktop bundle) and
+ * `@deepseek-ai/dsh-kb-weknora`; consumers are the host Remote gateway
  * (`@deepseek-ai/dsh-kb-gateway`) and the web client's knowledge-base
  * section. Retrieval verbs join this definition when a consumer needs them.
  * @module @deepseek-ai/dsh-kb
@@ -20,7 +21,7 @@ export type * from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** The knowledge-base service; mounted by a Service Provider such as `dsh-kb-weknora`. */
+    /** The knowledge-base service; mounted by a Service Provider such as `dsh-kb-ima`. */
     knowledgeBase: KnowledgeBase
   }
 }
@@ -65,6 +66,41 @@ export abstract class KnowledgeBase extends Service {
    * @returns the page's blocks with the document's identity facts and totals.
    */
   abstract readDocument(documentId: KnowledgeDocumentId, query?: { page?: number }): Promise<KnowledgeDocumentContent>
+
+  /**
+   * Add one file to a knowledge base. A provider that cannot store files rejects.
+   * @param baseId - the opaque base identity from a previous {@link list} read.
+   * @param file - the file name and its base64 body, without a data-URL prefix.
+   * @returns the new document identity.
+   */
+  uploadDocument(
+    baseId: KnowledgeBaseId,
+    file: { readonly fileName: string; readonly dataBase64: string },
+  ): Promise<{ readonly id: KnowledgeDocumentId }> {
+    void baseId
+    void file
+    return Promise.reject(new Error('this knowledge base does not accept uploads'))
+  }
+
+  /**
+   * Create one knowledge base owned by the configured credential.
+   * @param input - the display name and an optional description.
+   * @returns the new base.
+   */
+  create(input: { readonly name: string; readonly description?: string }): Promise<KnowledgeBaseView> {
+    void input
+    return Promise.reject(new Error('this knowledge base does not accept new bases'))
+  }
+
+  /**
+   * Rename one knowledge base.
+   * @param input - the base to rename and its new display name.
+   * @returns the base with the name that was stored.
+   */
+  rename(input: { readonly id: KnowledgeBaseId; readonly name: string; readonly currentName?: string }): Promise<KnowledgeBaseView> {
+    void input
+    return Promise.reject(new Error('this knowledge base does not accept renames'))
+  }
 }
 
 export default KnowledgeBase

@@ -1,4 +1,10 @@
 /** Browser-owned microphone capture and native Web Audio resampling. */
+import { resampleMono, UtteranceSplitter } from './utterances.ts'
+
+/** Chromium still delivers this callback; the TypeScript DOM types no longer declare it. */
+type CaptureProcessor = AudioNode & {
+  onaudioprocess: ((event: AudioProcessingEvent) => void) | null
+}
 
 /** Capture failure whose message is localized by the caller. */
 export class RecordingError extends Error {
@@ -37,6 +43,10 @@ export function audioBase64(bytes: Uint8Array): string {
   return btoa(text)
 }
 
+function encodeUtterance(samples: Float32Array | undefined): Uint8Array<ArrayBuffer> | undefined {
+  return samples === undefined ? undefined : encodeWave(samples)
+}
+
 /** One microphone acquisition, including a permission prompt that may settle after cancellation. */
 export class Recording {
   private stream: MediaStream | undefined
@@ -45,6 +55,8 @@ export class Recording {
   private analyser: AnalyserNode | undefined
   private samples = new Float32Array(256)
   private chunks: Blob[] = []
+  private readonly splitter = new UtteranceSplitter()
+  private processor: CaptureProcessor | undefined
   private readonly lifetime = new AbortController()
   private disposal: Promise<void> | undefined
 
@@ -96,7 +108,51 @@ export class Recording {
       this.recorder.ondataavailable = (event) => { if (!this.lifetime.signal.aborted && event.data.size > 0) this.chunks.push(event.data) }
       this.recorder.onerror = () => { this.interrupted(onError) }
       this.recorder.start()
+      this.installTap()
     } catch (error) { await this.dispose(); throw error }
+  }
+
+  /**
+   * Whether this capture can close a sentence before Stop.
+   * @returns true after a script-processor tap is connected.
+   */
+  liveUtterances(): boolean { return this.processor !== undefined }
+
+  /**
+   * Read one sentence closed by a pause.
+   * @returns its WAV bytes, or undefined while the speaker has not paused.
+   */
+  takeUtterance(): Uint8Array<ArrayBuffer> | undefined {
+    return encodeUtterance(this.splitter.take())
+  }
+
+  /**
+   * Close the unfinished sentence when Stop ends capture.
+   * @returns its WAV bytes, or undefined when no sentence remains.
+   */
+  finishUtterance(): Uint8Array<ArrayBuffer> | undefined {
+    return encodeUtterance(this.splitter.finish())
+  }
+
+  private installTap(): void {
+    const context = this.context as AudioContext
+    const stream = this.stream as MediaStream
+    if (!('createScriptProcessor' in context)) return
+    const tappable = context as AudioContext & {
+      createScriptProcessor(bufferSize: number, inputs: number, outputs: number): CaptureProcessor
+    }
+    const processor = tappable.createScriptProcessor(4096, 1, 1)
+    const mute = context.createGain()
+    mute.gain.value = 0
+    context.createMediaStreamSource(stream).connect(processor)
+    processor.connect(mute)
+    mute.connect(context.destination)
+    const rate = context.sampleRate
+    processor.onaudioprocess = (event) => {
+      if (this.lifetime.signal.aborted) return
+      this.splitter.push(resampleMono(event.inputBuffer.getChannelData(0), rate))
+    }
+    this.processor = processor
   }
 
   private interrupted(onError: ((error: RecordingError) => void) | undefined): void {
@@ -176,6 +232,8 @@ export class Recording {
   private async release(): Promise<void> {
     this.lifetime.abort(new RecordingError('cancelled'))
     if (this.recorder?.state === 'recording') this.recorder.stop()
+    this.processor?.disconnect()
+    this.processor = undefined
     this.stream?.getTracks().forEach((track) => { track.stop() })
     this.stream = undefined
     const context = this.context

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `kb/` group names what an enterprise knowledge deployment exposes: one provider-neutral listing service (`ctx.knowledgeBase`), the WeKnora backend, and the surfaces that read it. A deployment mounts the WeKnora provider pointed at its own instance, and the host Remote gateway projects the listing for the web client's sidebar knowledge section, so the client-facing surface stays stable while backends come and go. Three packages split the family: the `kb/` service definition, the WeKnora provider, and the wire gateway. The group owns listing only: retrieval verbs join the definition when a consumer needs them, and the model-facing knowledge tools live in the separately mounted `dsh-weknora` plugin.
+The `kb/` group names what a knowledge deployment exposes: one provider-neutral listing service (`ctx.knowledgeBase`), the IMA and WeKnora backends, and the surfaces that read it. The desktop bundle mounts the IMA provider. The host Remote gateway projects the listing for the web client's sidebar knowledge section, so the client-facing surface stays stable while backends come and go. Four packages split the family: the `kb/` service definition, the IMA provider, the WeKnora provider, and the wire gateway. The group owns listing and document reads: retrieval verbs join the definition when a consumer needs them, and the model-facing knowledge tools live in the separately mounted `dsh-weknora` plugin.
 
 ## Table of Contents
 
@@ -22,12 +22,13 @@ The `kb/` group names what an enterprise knowledge deployment exposes: one provi
 <a id="packages"></a>
 ## Packages
 
-Three packages play the knowledge-base roles.
+Four packages play the knowledge-base roles.
 
 | Package | Role | ctx key |
 |---|---|---|
 | [`kb/`](kb/README.md) | Listing Service Definition: the bases a deployment's knowledge service exposes | `ctx.knowledgeBase` |
-| [`kb-weknora/`](kb-weknora/README.md) | Lists the bases through a self-hosted WeKnora deployment | registers `ctx.knowledgeBase` |
+| [`kb-ima/`](kb-ima/README.md) | Lists bases and documents through Tencent IMA. The desktop bundle mounts this provider | registers `ctx.knowledgeBase` |
+| [`kb-weknora/`](kb-weknora/README.md) | Lists the bases through a self-hosted WeKnora deployment. Not mounted by the desktop bundle | registers `ctx.knowledgeBase` |
 | [`kb-gateway/`](kb-gateway/README.md) | Projects the listing onto the `knowledgeBase` Remote namespace | registers `ctx.knowledgeBaseGateway` |
 
 The web client's sidebar section lives in [`@deepseek-ai/dsh-client-ui-knowledge-base`](../client/ui-knowledge-base/README.md), outside this group like every browser half.

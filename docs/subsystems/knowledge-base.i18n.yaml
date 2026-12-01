@@ -3,17 +3,17 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/knowledge-base.md
 /knowledge-base:
-  en: c3fdcf162808f063
-  zh: fb486002d6c86c3c
+  en: c6e4e0ce3be2e6ad
+  zh: 26bd6ba9296aa9ad
 /knowledge-base/identities:
   en: 325b80e5ce7ba1a6
   zh: e8f583cd8e4a3628
 /knowledge-base/provider:
-  en: e3753e0dd7306776
-  zh: 56d02d917d348f6c
+  en: 77d6bc416952f064
+  zh: c6abb690f832739f
 /knowledge-base/documents:
   en: 3a6e31ac0db1f8da
   zh: c4dd64d5f8a23a04
 /knowledge-base/client-surface:
-  en: d80e5bc766e0c549
-  zh: 31991e617ca2c710
+  en: aa3a4e51f0c5d7c2
+  zh: 9ee2e45701655897

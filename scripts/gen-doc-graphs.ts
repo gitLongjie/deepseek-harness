@@ -923,9 +923,9 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'kb',
     title: 'Knowledge base',
     mode: 'seam',
-    implementations: ['kb-weknora'],
+    implementations: ['kb-ima', 'kb-weknora'],
     consumers: ['kb-gateway'],
-    note: 'The kb-weknora provider lists the bases a self-hosted WeKnora deployment exposes to the configured credential; kb-gateway projects the seam onto the Typert wire for the web sidebar knowledge section.',
+    note: 'The desktop bundle mounts kb-ima, which lists the bases a Tencent IMA account exposes to its OpenAPI credential. kb-weknora remains the self-hosted WeKnora provider and is not mounted. kb-gateway projects the seam onto the Typert wire for the web sidebar knowledge section.',
   },
   {
     key: 'web',

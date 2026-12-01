@@ -13,6 +13,9 @@
       "path": "../locale/tsconfig.client.json"
     },
     {
+      "path": "../store"
+    },
+    {
       "path": "../../../vendor/cordis"
     },
     {
@@ -20,6 +23,12 @@
     },
     {
       "path": "../ui-renderer"
+    },
+    {
+      "path": "../ui-conversation/tsconfig.client.json"
+    },
+    {
+      "path": "../ui-primitives"
     },
     {
       "path": "../ui-settings/tsconfig.client.json"

@@ -8,6 +8,7 @@ import {
   createDesktopProfileContext,
   ensureRootPluginLinks,
   healsSharedModuleFallback,
+  ensureVoiceInputSelected,
   resolveDevAnalyticsPatches,
   resolveMarketAnchorPatch,
   resolveOptionalBundlePatch,
@@ -136,6 +137,39 @@ describe('resolveOptionalBundlePatch', () => {
     const anchor = installAnchorWith({ manifest: DECLARED, patch: PATCH })
     expect(resolveOptionalBundlePatch(anchor, '@xmanrui/dsh-business-entry', [{ id: 'session-telemetry-otel', disabled: true }]))
       .toEqual([{ insert: [{ id: 'xmanrui-dsh-business-entry', name: '@xmanrui/dsh-business-entry' }] }])
+  })
+})
+
+describe('ensureVoiceInputSelected', () => {
+  const bundle = '@deepseek-ai/dsh-experimental-voice-input-bundle'
+
+  /** Install anchor whose node_modules contains the voice-input bundle manifest. */
+  function anchor(): string {
+    const anchorDir = mkdtempSync(join(tmpdir(), 'dsh-desktop-voice-'))
+    writeFileSync(join(anchorDir, 'package.json'), '{}')
+    const packageDir = join(anchorDir, 'node_modules', '@deepseek-ai', 'dsh-experimental-voice-input-bundle')
+    mkdirSync(packageDir, { recursive: true })
+    writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: bundle, exports: { './package.json': './package.json' } }))
+    return join(anchorDir, 'package.json')
+  }
+
+  /** Profile directory whose bundle list is the shipped web template. */
+  function profile(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-desktop-voice-profile-'))
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+    }))
+    return dir
+  }
+
+  it('appends voice input when the installation provides it and the profile omitted it', () => {
+    const dir = profile()
+    expect(ensureVoiceInputSelected(dir, anchor())).toBe(true)
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
+    expect(manifest.dsh.profile.bundles).toEqual([
+      '@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', bundle,
+    ])
+    expect(ensureVoiceInputSelected(dir, anchor())).toBe(false)
   })
 })
 

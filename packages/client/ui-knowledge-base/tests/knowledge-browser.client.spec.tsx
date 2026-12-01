@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { KnowledgeDocumentRow } from '../src/client/contract/slots.ts'
 import type { KnowledgeBrowserProps } from '../src/client/KnowledgeBrowser.tsx'
+import { KnowledgeAnswerLabel } from '../src/client/KnowledgeAnswerLabel.tsx'
 import { KnowledgeBrowser } from '../src/client/KnowledgeBrowser.tsx'
+import { KnowledgeLibrary } from '../src/client/KnowledgeLibrary.tsx'
 import { zh } from '../src/client/locales.ts'
 
 afterEach(cleanup)
@@ -38,6 +40,7 @@ function mount(overrides: Partial<KnowledgeBrowserProps> = {}) {
     base: { id: 'kb-1', name: '产品文档' },
     listDocuments: vi.fn(async () => ({ documents: DOCS, total: DOCS.length })),
     readDocument: vi.fn(async () => CONTENT),
+    onUpload: vi.fn(async () => {}),
     onAsk: vi.fn(),
     onClose: vi.fn(),
     t,
@@ -94,7 +97,7 @@ describe('KnowledgeBrowser', () => {
       .mockResolvedValueOnce({ documents: DOCS, total: DOCS.length })
     mount({ listDocuments })
     await waitFor(() => {
-      expect(screen.getByText('知识库暂时无法访问')).toBeTruthy()
+      expect(screen.getByText('down')).toBeTruthy()
     })
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     await waitFor(() => {
@@ -117,6 +120,7 @@ describe('KnowledgeBrowser', () => {
 
   it('asks through the header action and returns through the back action', () => {
     const b = mount({ listDocuments: () => new Promise(() => {}) })
+    expect(screen.getByText('回答使用「产品文档」')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '提问' }))
     expect(b.onAsk).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
@@ -142,6 +146,33 @@ describe('KnowledgeBrowser', () => {
     await waitFor(() => {
       expect(screen.getByText('架构总览')).toBeTruthy()
     })
+  })
+
+  it('renders embedded document images and leaves other markers as text', async () => {
+    const src = 'data:image/png;base64,aaaa'
+    mount({
+      readDocument: vi.fn(async () => ({
+        ...CONTENT,
+        chunks: [
+          { index: 1, content: `前言[[dsh-image:${src}]]\n[[dsh-image:data:image/png;base64,bbbb]]` },
+          { index: 2, content: `[[dsh-image:${src}]]说明 [[dsh-image:https://evil.example/a.png]]` },
+        ],
+      })),
+    })
+    await waitFor(() => {
+      expect(screen.getByText('使用指南.docx')).toBeTruthy()
+    })
+    fireEvent.doubleClick(screen.getByText('使用指南.docx'))
+    await waitFor(() => {
+      expect(screen.getAllByRole('img', { name: '文档中的图片' })).toHaveLength(3)
+    })
+    const images = screen.getAllByRole('img', { name: '文档中的图片' })
+    expect(images[0]?.getAttribute('src')).toBe(src)
+    expect(images[1]?.getAttribute('src')).toBe('data:image/png;base64,bbbb')
+    expect(images[2]?.getAttribute('src')).toBe(src)
+    expect(screen.getByText(/前言/)).toBeTruthy()
+    expect(screen.getByText(/说明/)).toBeTruthy()
+    expect(screen.getByText(/evil\.example/)).toBeTruthy()
   })
 
   it('pages the reader through the document', async () => {
@@ -180,7 +211,7 @@ describe('KnowledgeBrowser', () => {
     })
     fireEvent.doubleClick(screen.getByText('使用指南.docx'))
     await waitFor(() => {
-      expect(screen.getByText('知识库暂时无法访问')).toBeTruthy()
+      expect(screen.getByText('down')).toBeTruthy()
     })
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     await waitFor(() => {
@@ -197,5 +228,193 @@ describe('KnowledgeBrowser', () => {
     await waitFor(() => {
       expect(screen.getByText('查看来源').getAttribute('href')).toBe('https://example.com/page')
     })
+  })
+
+  it('uploads the picked file and keeps the list title when the read returns the id', async () => {
+    const onUpload = vi.fn(async () => {})
+    const b = mount({
+      onUpload,
+      readDocument: vi.fn(async () => ({ ...CONTENT, title: 'doc-1' })),
+    })
+    await waitFor(() => {
+      expect(screen.getByText('使用指南.docx')).toBeTruthy()
+    })
+    const input = screen.getByLabelText('上传文档')
+    const file = new File(['hello'], 'note.txt', { type: 'text/plain' })
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => {
+      expect(onUpload).toHaveBeenCalledOnce()
+    })
+    expect(onUpload).toHaveBeenCalledWith({ fileName: 'note.txt', dataBase64: btoa('hello') })
+    await waitFor(() => {
+      expect(b.listDocuments).toHaveBeenCalledTimes(2)
+    })
+
+    fireEvent.doubleClick(screen.getByText('使用指南.docx'))
+    await waitFor(() => {
+      expect(screen.getByText('第一步：解压安装包。')).toBeTruthy()
+    })
+    expect(screen.getByText('使用指南.docx')).toBeTruthy()
+    expect(screen.queryByText('doc-1')).toBeNull()
+  })
+})
+
+describe('KnowledgeLibrary', () => {
+  it('shows the wire failure and keeps the console link', async () => {
+    const failure = Object.assign(
+      new Error('未配置 IMA 凭证。请打开 https://ima.qq.com/agent-interface 获取。'),
+      { webUiUrl: 'https://ima.qq.com/agent-interface' },
+    )
+    render(
+      <KnowledgeLibrary
+        useView={select => select({ open: false, base: undefined })}
+        load={() => Promise.reject(failure)}
+        listDocuments={vi.fn()}
+        readDocument={vi.fn()}
+        uploadDocument={vi.fn(async () => {})}
+        createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+        renameBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+        cancelRename={vi.fn()}
+        useContextMenu={contextMenuHook()}
+        useContextMenuTarget={select => select(null)}
+        openBaseMenu={vi.fn()}
+        startSession={vi.fn()}
+        closeBase={vi.fn()}
+        openBase={vi.fn()}
+        t={t}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'https://ima.qq.com/agent-interface' })).toBeTruthy()
+    })
+    expect(screen.getByRole('link', { name: '管理知识库' }).getAttribute('href')).toBe('https://ima.qq.com/agent-interface')
+  })
+})
+
+
+it('creates a knowledge base and opens it', async () => {
+  const openBase = vi.fn()
+  const createBase = vi.fn(async () => ({ id: 'kb-2', name: '新库' }))
+  render(
+    <KnowledgeLibrary
+      useView={select => select({ open: true, base: undefined, pendingAnswer: undefined, answers: {} })}
+      load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
+      listDocuments={vi.fn()}
+      readDocument={vi.fn()}
+      uploadDocument={vi.fn(async () => {})}
+      createBase={createBase}
+      renameBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+      cancelRename={vi.fn()}
+      useContextMenu={contextMenuHook()}
+      useContextMenuTarget={select => select(null)}
+      openBaseMenu={vi.fn()}
+      startSession={vi.fn()}
+      closeBase={vi.fn()}
+      openBase={openBase}
+      t={t}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '新建知识库' }))
+  fireEvent.change(screen.getByLabelText('知识库名称'), { target: { value: '  ' } })
+  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+  expect(screen.getByText('名称需要 1 到 25 个字')).toBeTruthy()
+  expect(createBase).not.toHaveBeenCalled()
+
+  fireEvent.change(screen.getByLabelText('知识库名称'), { target: { value: ' 新库 ' } })
+  fireEvent.change(screen.getByLabelText('简介'), { target: { value: '说明' } })
+  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+  await waitFor(() => {
+    expect(createBase).toHaveBeenCalledWith({ name: '新库', description: '说明' })
+  })
+  expect(openBase).toHaveBeenCalledWith({ id: 'kb-2', name: '新库' })
+  expect(screen.getByText('新库')).toBeTruthy()
+})
+
+it('renames the open base from the row editor', async () => {
+  const renameBase = vi.fn(async () => ({ id: 'kb-1', name: '新名称' }))
+  const cancelRename = vi.fn()
+  const openBase = vi.fn()
+  const openBaseMenu = vi.fn()
+  const opened: unknown[] = []
+  const { rerender } = render(
+    <KnowledgeLibrary
+      useView={select => select({ open: true, base: { id: 'kb-1', name: '产品文档' }, pendingAnswer: undefined, answers: {} })}
+      useContextMenu={contextMenuHook((target) => { opened.push(target) })}
+      useContextMenuTarget={select => select(null)}
+      openBaseMenu={openBaseMenu}
+      load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
+      listDocuments={vi.fn(async () => ({ documents: [], total: 0 }))}
+      readDocument={vi.fn(async () => ({ id: 'doc-1', title: '指南', chunks: [], total: 0, page: 1, pageSize: 1 }))}
+      uploadDocument={vi.fn(async () => {})}
+      createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+      renameBase={renameBase}
+      cancelRename={cancelRename}
+      startSession={vi.fn()}
+      closeBase={vi.fn()}
+      openBase={openBase}
+      t={t}
+    />,
+  )
+  const row = await screen.findByRole('button', { name: '浏览“产品文档”的文档' })
+  fireEvent.contextMenu(row)
+  expect(opened).toEqual([{ kind: 'knowledgeBase', value: { id: 'kb-1', name: '产品文档' } }])
+  fireEvent.click(screen.getByRole('button', { name: '“产品文档”的更多操作' }))
+  expect(openBaseMenu).toHaveBeenCalledWith('kb-1', '产品文档', expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }))
+
+  rerender(
+    <KnowledgeLibrary
+      useView={select => select({
+        open: true,
+        base: { id: 'kb-1', name: '产品文档' },
+        pendingAnswer: undefined,
+        answers: {},
+        renaming: { id: 'kb-1', name: '产品文档' },
+      })}
+      useContextMenu={contextMenuHook()}
+      useContextMenuTarget={select => select(null)}
+      openBaseMenu={vi.fn()}
+      load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
+      listDocuments={vi.fn(async () => ({ documents: [], total: 0 }))}
+      readDocument={vi.fn(async () => ({ id: 'doc-1', title: '指南', chunks: [], total: 0, page: 1, pageSize: 1 }))}
+      uploadDocument={vi.fn(async () => {})}
+      createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+      renameBase={renameBase}
+      cancelRename={cancelRename}
+      startSession={vi.fn()}
+      closeBase={vi.fn()}
+      openBase={openBase}
+      t={t}
+    />,
+  )
+  fireEvent.change(screen.getByLabelText('知识库名称'), { target: { value: '  ' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  expect(screen.getByText('名称需要 1 到 25 个字')).toBeTruthy()
+  expect(renameBase).not.toHaveBeenCalled()
+
+  fireEvent.change(screen.getByLabelText('知识库名称'), { target: { value: ' 新名称 ' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  await waitFor(() => {
+    expect(renameBase).toHaveBeenCalledWith({ id: 'kb-1', name: '新名称', currentName: '产品文档' })
+  })
+  expect(openBase).toHaveBeenCalledWith({ id: 'kb-1', name: '新名称' })
+  expect(cancelRename).toHaveBeenCalled()
+})
+
+describe('KnowledgeAnswerLabel', () => {
+  it('names the session when an answer base is bound', () => {
+    const state = {
+      open: false,
+      base: undefined,
+      pendingAnswer: undefined,
+      answers: { 's-1': { id: 'kb-1', name: '产品文档' } },
+    }
+    render(<KnowledgeAnswerLabel sessionId="s-1" useView={select => select(state)} t={t} />)
+    expect(screen.getByText('知识库：产品文档')).toBeTruthy()
+  })
+
+  it('renders nothing when the session has no bound base', () => {
+    const state = { open: false, base: undefined, pendingAnswer: undefined, answers: {} }
+    const view = render(<KnowledgeAnswerLabel sessionId="s-1" useView={select => select(state)} t={t} />)
+    expect(view.container.textContent).toBe('')
   })
 })

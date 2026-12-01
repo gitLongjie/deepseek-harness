@@ -24,6 +24,8 @@ import {
   loadOverlayPatches,
   loadProfile,
   PluginPackages,
+  readProfileManifest,
+  writeProfileManifest,
   PROFILE_PATCH_FILENAME,
   type Profile,
   type ProfileContext,
@@ -34,6 +36,9 @@ import { createAppReady, provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { createProcessShutdown, type ProcessShutdown } from './process-shutdown.ts'
 
 const NAME = 'desktop'
+
+/** Local SenseVoice bundle. Desktop selects it at boot; the web template does not. */
+const VOICE_INPUT_BUNDLE = '@deepseek-ai/dsh-experimental-voice-input-bundle'
 
 /** Absolute path of this desktop app's package.json, from dist/main in both the source and packaged layouts. */
 const INSTALL_ANCHOR = fileURLToPath(new URL('../../package.json', import.meta.url))
@@ -272,6 +277,32 @@ function homePatchPath(): string {
 }
 
 /**
+ * Select the voice-input bundle in a desktop profile when this installation provides it.
+ * A profile that omitted the bundle is rewritten. The shipped web template stays unchanged.
+ * @param profileDir - loaded web profile directory owned by this desktop launch.
+ * @param installAnchor - absolute path of the desktop package.json.
+ * @returns whether the manifest changed and the profile must be loaded again.
+ */
+export function ensureVoiceInputSelected(profileDir: string, installAnchor: string): boolean {
+  try {
+    createRequire(installAnchor).resolve(`${VOICE_INPUT_BUNDLE}/package.json`)
+  } catch {
+    return false
+  }
+  const manifest = readProfileManifest(NAME, profileDir)
+  const bundles = manifest.dsh?.profile?.bundles ?? []
+  if (bundles.includes(VOICE_INPUT_BUNDLE)) return false
+  writeProfileManifest(profileDir, {
+    ...manifest,
+    dsh: {
+      ...manifest.dsh,
+      profile: { ...manifest.dsh?.profile, bundles: [...bundles, VOICE_INPUT_BUNDLE] },
+    },
+  })
+  return true
+}
+
+/**
  * Resolve an optional bundle's cordis patch from the installation anchor.
  * Returns the patch entries when the package resolves, declares a
  * `dsh.bundle.patch`, and no existing patch layer already configures a plugin
@@ -434,7 +465,8 @@ export async function runDesktopBoot(options: DesktopBootOptions): Promise<Deskt
   const report = options.onStage
   report?.('profile')
   if (healsSharedModuleFallback(options.bareModuleBaseUrl)) ensureRootPluginLinks()
-  const profile = loadProfile(NAME, 'web', INSTALL_ANCHOR)
+  let profile = loadProfile(NAME, 'web', INSTALL_ANCHOR)
+  if (ensureVoiceInputSelected(profile.dir, INSTALL_ANCHOR)) profile = loadProfile(NAME, 'web', INSTALL_ANCHOR)
   report?.('resolution')
   // Preset subtrees and nested Includes resolve bare plugin names from the
   // profile directory, where only the (unmaintained) shared farm walk stands

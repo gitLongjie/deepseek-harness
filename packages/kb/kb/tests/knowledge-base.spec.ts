@@ -26,6 +26,12 @@ describe('knowledge-base Service Definition', () => {
     expect(ctx.knowledgeBase).toBeInstanceOf(StubKnowledgeBase)
     expect(ctx.knowledgeBase.name).toBe('knowledgeBase')
     await expect(ctx.knowledgeBase.list()).resolves.toEqual([])
+    await expect(ctx.knowledgeBase.uploadDocument('kb' as KnowledgeBaseId, {
+      fileName: 'a.txt',
+      dataBase64: 'YQ==',
+    })).rejects.toThrow(/does not accept uploads/)
+    await expect(ctx.knowledgeBase.create({ name: '新库' })).rejects.toThrow(/does not accept new bases/)
+    await expect(ctx.knowledgeBase.rename({ id: 'kb' as KnowledgeBaseId, name: '新库' })).rejects.toThrow(/does not accept renames/)
     expect(DefaultKnowledgeBase).toBe(KnowledgeBase)
   })
 })

@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/mcp/nextcore-connector/README.md
+/:
+  en: 51e94d80378ed327
+  zh: 5e010627330c8e2e
+/nextcore-reports:
+  en: d5df6bcdbfb1517b
+  zh: 3b07c84391f5f8a0
+/nextcore-reports/summary:
+  en: 5ffb33c04884ca20
+  zh: 2db9743c1b745776
+/nextcore-reports/table-of-contents:
+  en: abf7e4368465b49b
+  zh: 804dbb93fdb9c2fd
+/nextcore-reports/connect-an-account:
+  en: a317409b856902f0
+  zh: dd2f0b0dbbecd836
+/nextcore-reports/use-in-chat:
+  en: 8ae7a2e26d257942
+  zh: 7557479808cb7c7f
+/nextcore-reports/model-experience:
+  en: 25880a5df263772f
+  zh: bab528799045bf61
+/nextcore-reports/known-limitations-and-deferred-work:
+  en: 69bd09ee8e4d04d1
+  zh: f9facda0023abe43
+/nextcore-reports/dev-note:
+  en: 2882da46c89aff6e
+  zh: f6415bfb1d91dbcb
