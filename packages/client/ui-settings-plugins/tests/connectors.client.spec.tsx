@@ -169,7 +169,7 @@ describe('ConnectorsSection', () => {
     const { props, rerender } = renderSection(undefined, vi.fn(), { nextcore: 'disconnected', geo: geoState() })
     expect(await screen.findByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
-    props.disconnectGeo.mockResolvedValueOnce(false)
+    vi.mocked(props.disconnectGeo).mockResolvedValueOnce(false)
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     expect((await screen.findByRole('alert')).textContent).toContain('did not accept this account')
 
@@ -301,7 +301,7 @@ describe('NextCore account dialog', () => {
     fireEvent.submit(screen.getByRole('dialog').querySelector('form')!)
     expect(props.editGeo).toHaveBeenCalledWith('username', 'editor')
     expect(props.editGeo).not.toHaveBeenCalledWith('password', expect.anything())
-    props.disconnectGeo.mockImplementation(() => new Promise(() => {}))
+    vi.mocked(props.disconnectGeo).mockImplementation(() => new Promise(() => {}))
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(props.discardGeo).not.toHaveBeenCalled()
@@ -319,15 +319,26 @@ describe('NextCore account dialog', () => {
   })
 })
 
+function connectorButtonProps(
+  selected: string | undefined,
+  openConnectors = vi.fn(),
+): ComponentProps<typeof ConnectorButton> {
+  return {
+    t,
+    openConnectors,
+    selectConnector: vi.fn(),
+    editGeo: vi.fn(),
+    saveGeo: vi.fn(),
+    discardGeo: vi.fn(),
+    disconnectGeo: vi.fn(async () => true),
+    useConnectorSelection: selectedConnector(selected),
+  }
+}
+
 describe('ConnectorButton', () => {
   it('names the current connector on the button and opens settings', () => {
     const openConnectors = vi.fn()
-    render(<ConnectorButton {...{
-      t,
-      openConnectors,
-      selectConnector: vi.fn(),
-      useConnectorSelection: selectedConnector('nextcore'),
-    } as ComponentProps<typeof ConnectorButton>} />)
+    render(<ConnectorButton {...connectorButtonProps('nextcore', openConnectors)} />)
 
     const button = screen.getByRole('button', { name: 'NextCore' })
     expect(button.textContent).toBe('NextCore')
@@ -337,22 +348,12 @@ describe('ConnectorButton', () => {
   })
 
   it('names the directory when no connector is current', () => {
-    render(<ConnectorButton {...{
-      t,
-      openConnectors: vi.fn(),
-      selectConnector: vi.fn(),
-      useConnectorSelection: selectedConnector(undefined),
-    } as ComponentProps<typeof ConnectorButton>} />)
+    render(<ConnectorButton {...connectorButtonProps(undefined)} />)
     expect(screen.getByRole('button', { name: 'Connectors' }).textContent).toBe('Connectors')
   })
 
   it('names 深度云海 when that connector is current', () => {
-    render(<ConnectorButton {...{
-      t,
-      openConnectors: vi.fn(),
-      selectConnector: vi.fn(),
-      useConnectorSelection: selectedConnector('geo-admin'),
-    } as ComponentProps<typeof ConnectorButton>} />)
+    render(<ConnectorButton {...connectorButtonProps('geo-admin')} />)
 
     expect(screen.getByRole('button', { name: '深度云海 publishing' }).textContent).toBe('深度云海 publishing')
   })

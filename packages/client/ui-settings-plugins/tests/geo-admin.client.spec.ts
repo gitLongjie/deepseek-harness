@@ -29,9 +29,9 @@ function credentialsApi(configuredValue: boolean, writable = true) {
     configured = true
     return Promise.resolve({ ok: true as const, value: undefined })
   })
-  const unset = vi.fn(() => {
+  const unset = vi.fn((): Promise<{ ok: true; value: undefined } | { ok: false; error: RemoteError }> => {
     configured = false
-    return Promise.resolve({ ok: true as const, value: undefined })
+    return Promise.resolve({ ok: true, value: undefined })
   })
   return { ctx: ctxWith({ credentials: { describe, set, unset } }), describe, set, unset }
 }
