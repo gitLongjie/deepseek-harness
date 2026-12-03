@@ -42,6 +42,8 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'knowledgeBase/list': 'reader-global-read', // the knowledge-base card lists configured bases
   'knowledgeBase/listDocuments': 'reader-global-read', // the knowledge-base browser lists a base's documents
   'knowledgeBase/readDocument': 'reader-global-read', // the knowledge-base browser reads one document
+  'knowledgeBase/create': 'owner-only', // the owner creates a knowledge base
+  'knowledgeBase/rename': 'owner-only', // the owner renames a knowledge base
   'knowledgeBase/uploadDocument': 'owner-only', // the owner uploads a file into a knowledge base
   'market/browse': 'reader-global-read', // the OEM market panel reads the plugin catalog
   'market/entryDetail': 'reader-global-read', // the OEM market panel reads one entry's detail page

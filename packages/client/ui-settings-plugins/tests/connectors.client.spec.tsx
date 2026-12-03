@@ -332,7 +332,8 @@ function connectorButtonProps(
     discardGeo: vi.fn(),
     disconnectGeo: vi.fn(async () => true),
     useConnectorSelection: selectedConnector(selected),
-  }
+    useGeoAdmin: <T,>(select: (state: GeoAdminCardState | undefined) => T) => select(undefined),
+  } as ComponentProps<typeof ConnectorButton>
 }
 
 describe('ConnectorButton', () => {

@@ -79,7 +79,7 @@ export function apply(ctx: Context): void {
         return list.bases
       },
       bind: (sessionId, base) => { uiKnowledge.bindAnswer(sessionId, base) },
-      prompt: base => ctx.locale.bind(NS)('ask.prompt', base),
+      prompt: base => ctx.locale.bind(NS)('ask.prompt', { name: base.name, id: base.id }),
       section: () => ctx.locale.bind(NS)('section.knowledge'),
     })
     triggerCtx.effect(() => inputTriggers.registerSource(source), 'ui-knowledge-base: @ source')

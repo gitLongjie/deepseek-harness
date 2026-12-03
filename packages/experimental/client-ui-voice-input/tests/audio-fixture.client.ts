@@ -43,7 +43,12 @@ export function captureFixture(options: { empty?: boolean; recorderError?: boole
   const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => stream)
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
   vi.stubGlobal('MediaRecorder', Recorder)
-  const processor = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null as ((event: AudioProcessingEvent) => void) | null }
+  let onaudioprocess: ((event: { inputBuffer: { getChannelData: () => Float32Array } }) => void) | null = null
+  const processor = {
+    connect: vi.fn(), disconnect: vi.fn(),
+    get onaudioprocess() { return onaudioprocess },
+    set onaudioprocess(handler) { onaudioprocess = handler },
+  }
   vi.stubGlobal('AudioContext', function Audio() { return { state: 'running', close, decodeAudioData: decoding,
     sampleRate: 16000, destination: {},
     createMediaStreamSource: () => ({ connect: vi.fn() }),
@@ -54,6 +59,6 @@ export function captureFixture(options: { empty?: boolean; recorderError?: boole
   return { recording: new Recording(disposed), getUserMedia, stream, track, trackStop, close, disposed, decoding, rendering, offline,
     failRecorder: () => { failRecorder() }, processor,
     feed: (samples: Float32Array) => {
-      processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => samples } } as AudioProcessingEvent)
+      onaudioprocess?.({ inputBuffer: { getChannelData: () => samples } })
     } }
 }

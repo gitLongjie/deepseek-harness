@@ -141,10 +141,13 @@ describe('ui-knowledge-base browser plugin', () => {
     declare(b.slots)
     await b.ctx.plugin({ inject: [...inject], apply }).await()
     await vi.waitFor(() => { expect(resolveMenu).toBeTypeOf('function') })
-    const action = resolveMenu?.({ id: 'kb-1', name: '旧名称' })[0]
+    const matched = resolveMenu?.({ id: 'kb-1', name: '旧名称' }) ?? []
+    const action = matched[0]
     expect(action?.id).toBe('rename')
     action?.run?.()
-    expect(b.ctx.get('uiKnowledge').view.getSnapshot().renaming).toEqual({ id: 'kb-1', name: '旧名称' })
+    const knowledge = b.ctx.get('uiKnowledge')
+    if (knowledge === undefined) throw new Error('uiKnowledge missing')
+    expect(knowledge.view.getSnapshot().renaming).toEqual({ id: 'kb-1', name: '旧名称' })
     const page = (b.slots.entries('conversation.knowledge.browser')[0]!.inject as unknown as () => KnowledgePageInjected)()
     page.openBaseMenu('kb-1', '旧名称', { x: 4, y: 8 })
     expect(menus.open).toHaveBeenCalledWith({ kind: 'knowledgeBase', value: { id: 'kb-1', name: '旧名称' } }, { x: 4, y: 8 })

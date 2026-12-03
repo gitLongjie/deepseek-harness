@@ -27,7 +27,7 @@ export class UtteranceSplitter {
   private readonly minSpeechSamples: number
   private readonly maxSpeechSamples: number
   private readonly prerollSamples: number
-  private preroll = new Float32Array(0)
+  private preroll: Float32Array<ArrayBufferLike> = new Float32Array(0)
   private chunks: Float32Array[] = []
   private speechSamples = 0
   private trailingSilence = 0

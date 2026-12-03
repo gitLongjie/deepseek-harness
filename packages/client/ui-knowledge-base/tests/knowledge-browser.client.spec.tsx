@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
@@ -15,6 +17,43 @@ afterEach(cleanup)
 // The seat's key domain is knowledge ∪ common; the stub mirrors the real
 // lookup chain (namespace, then common vocabulary, then the key).
 const t: KnowledgeBrowserProps['t'] = makeTranslate(zh, commonZh)
+
+const unusedHook = (): never => { throw new Error('knowledge fixture does not read framework hooks') }
+
+const frameworkHooks = {
+  usePanelInfo: unusedHook,
+  useRemoteAccess: unusedHook,
+  useSessions: unusedHook,
+  useSessionStatus: unusedHook,
+  useSessionRetainInfo: unusedHook,
+  useSessionAccess: unusedHook,
+  useWorkspaces: unusedHook,
+  useWorkspaceAccess: unusedHook,
+  useResource: unusedHook,
+}
+
+const sessionHooks: Omit<ComponentProps<typeof KnowledgeAnswerLabel>, 'useView' | 't' | 'sessionId'> = {
+  ...frameworkHooks,
+  useSession: unusedHook,
+  useProjection: unusedHook,
+  useAccess: unusedHook,
+  useConversation: unusedHook,
+  useInput: unusedHook,
+  useChat: unusedHook,
+  useTrajectory: unusedHook,
+  useContextMenu: unusedHook,
+  inputActions: {
+    insertQuote: () => false,
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+    insertText: () => false,
+    setDraft: () => {},
+    persistDraft: () => {},
+    addAttachments: () => false,
+    removeAttachment: () => {},
+    pruneAttachments: () => {},
+    submit: () => {},
+  },
+}
 
 const DOCS: readonly KnowledgeDocumentRow[] = [
   { id: 'doc-1', title: '使用指南.docx', kind: 'file', fileType: 'docx', updatedAt: '2026-09-05T07:20:17+08:00' },
@@ -267,7 +306,8 @@ describe('KnowledgeLibrary', () => {
     )
     render(
       <KnowledgeLibrary
-        useView={select => select({ open: false, base: undefined })}
+        {...frameworkHooks}
+        useView={select => select({ open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined })}
         load={() => Promise.reject(failure)}
         listDocuments={vi.fn()}
         readDocument={vi.fn()}
@@ -297,7 +337,8 @@ it('creates a knowledge base and opens it', async () => {
   const createBase = vi.fn(async () => ({ id: 'kb-2', name: '新库' }))
   render(
     <KnowledgeLibrary
-      useView={select => select({ open: true, base: undefined, pendingAnswer: undefined, answers: {} })}
+      {...frameworkHooks}
+      useView={select => select({ open: true, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined })}
       load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
       listDocuments={vi.fn()}
       readDocument={vi.fn()}
@@ -338,7 +379,8 @@ it('renames the open base from the row editor', async () => {
   const opened: unknown[] = []
   const { rerender } = render(
     <KnowledgeLibrary
-      useView={select => select({ open: true, base: { id: 'kb-1', name: '产品文档' }, pendingAnswer: undefined, answers: {} })}
+      {...frameworkHooks}
+      useView={select => select({ open: true, base: { id: 'kb-1', name: '产品文档' }, pendingAnswer: undefined, answers: {}, renaming: undefined })}
       useContextMenu={contextMenuHook((target) => { opened.push(target) })}
       useContextMenuTarget={select => select(null)}
       openBaseMenu={openBaseMenu}
@@ -363,6 +405,7 @@ it('renames the open base from the row editor', async () => {
 
   rerender(
     <KnowledgeLibrary
+      {...frameworkHooks}
       useView={select => select({
         open: true,
         base: { id: 'kb-1', name: '产品文档' },
@@ -407,14 +450,15 @@ describe('KnowledgeAnswerLabel', () => {
       base: undefined,
       pendingAnswer: undefined,
       answers: { 's-1': { id: 'kb-1', name: '产品文档' } },
+      renaming: undefined,
     }
-    render(<KnowledgeAnswerLabel sessionId="s-1" useView={select => select(state)} t={t} />)
+    render(<KnowledgeAnswerLabel {...sessionHooks} sessionId={'s-1' as SessionId} useView={select => select(state)} t={t} />)
     expect(screen.getByText('知识库：产品文档')).toBeTruthy()
   })
 
   it('renders nothing when the session has no bound base', () => {
-    const state = { open: false, base: undefined, pendingAnswer: undefined, answers: {} }
-    const view = render(<KnowledgeAnswerLabel sessionId="s-1" useView={select => select(state)} t={t} />)
+    const state = { open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined }
+    const view = render(<KnowledgeAnswerLabel {...sessionHooks} sessionId={'s-1' as SessionId} useView={select => select(state)} t={t} />)
     expect(view.container.textContent).toBe('')
   })
 })

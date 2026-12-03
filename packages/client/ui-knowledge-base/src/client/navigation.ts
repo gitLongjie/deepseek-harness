@@ -29,7 +29,7 @@ export type KnowledgePageState = {
   /** Session id to the base its answers use. */
   answers: Readonly<Record<string, KnowledgeAnswerTarget>>
   /** The base row currently being renamed, or undefined when no rename is open. */
-  renaming?: KnowledgeAnswerTarget
+  renaming: KnowledgeAnswerTarget | undefined
 }
 
 /**
@@ -110,6 +110,8 @@ export interface UiKnowledge {
   beginRename(target: KnowledgeAnswerTarget): void
   /** Close the rename editor without changing the name. */
   cancelRename(): void
+  /** Page state bound by the knowledge page. */
+  readonly view: StoreInstance<KnowledgePageState, KnowledgePageActions>
 }
 
 declare module '@deepseek-ai/cordis' {

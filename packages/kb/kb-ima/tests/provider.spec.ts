@@ -14,7 +14,7 @@ import ImaKnowledgeBase, { ImaKnowledgeBaseError } from '../src/index.ts'
 import type { Config } from '../src/index.ts'
 
 const io = vi.hoisted(() => ({
-  readFileSync: (_path: string, _encoding: string): string => {
+  readFileSync: (_path: string, _encoding: BufferEncoding): string => {
     throw new Error('fs mock not installed')
   },
 }))
@@ -24,7 +24,7 @@ vi.mock('node:fs', async () => {
   io.readFileSync = (path, encoding) => actual.readFileSync(path, encoding)
   return {
     ...actual,
-    readFileSync: (path: string, encoding: string) => io.readFileSync(path, encoding),
+    readFileSync: (path: string, encoding: BufferEncoding) => io.readFileSync(path, encoding),
   }
 })
 
@@ -60,7 +60,7 @@ class MapCredentials extends CredentialProvider {
   }
 
   override describeRecord(): Promise<CredentialRecordInfo> {
-    return Promise.resolve({ present: false, writable: true })
+    return Promise.resolve({ configured: false, writable: true })
   }
 
   override listRecords(): Promise<readonly CredentialRecordEntry[]> {
@@ -117,6 +117,13 @@ function install(handler: (call: Call) => Response | Promise<Response>) {
   })
   vi.stubGlobal('fetch', fetchStub)
   return calls
+}
+
+/** Copy bytes into an ArrayBuffer the Fetch `Response` body accepts. */
+function responseBody(bytes: Uint8Array): ArrayBuffer {
+  const copy = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(copy).set(bytes)
+  return copy
 }
 
 /** A one-entry zip with sizes in the local header, stored or deflated. */
@@ -506,7 +513,7 @@ describe('kb-ima provider', () => {
         expect(call.headers.get('ima-openapi-apikey')).toBeNull()
         expect(call.headers.get('x-ima-sign')).toBe('sig')
         expect(call.headers.get('authorization')).toBeNull()
-        return new Response(docx)
+        return new Response(responseBody(docx))
       }
       return ok({
         media_type: 3,
@@ -526,7 +533,7 @@ describe('kb-ima provider', () => {
     install(call => call.url.includes('/openapi/') ? ok({
       media_type: 1,
       url_info: { url: 'https://files.ima.qq.com/a.docx' },
-    }) : new Response(stored))
+    }) : new Response(responseBody(stored)))
     await expect(provider.readDocument(mediaId)).resolves.toMatchObject({
       chunks: [{ content: 'stored' }],
     })
@@ -573,7 +580,7 @@ describe('kb-ima provider', () => {
     await expect(small.readDocument(mediaId)).rejects.toThrow(/exceeds the 200-byte limit/)
 
     install(call => call.url.includes('myqcloud.com')
-      ? new Response(zipEntry('word/other.xml', Buffer.from('x'), 0))
+      ? new Response(responseBody(zipEntry('word/other.xml', Buffer.from('x'), 0)))
       : ok({ media_type: 3, url_info: { url: 'https://pkb.ima.myqcloud.com/a.docx' } }))
     const missingXml = await provider.readDocument(mediaId)
     expect(missingXml.chunks[0]?.content).toBe('请使用 IMA 客户端查看原文。')
@@ -729,7 +736,7 @@ describe('kb-ima provider', () => {
       zipEntry('word/media/anim.gif', Buffer.from('gif'), 0),
     ])
     const read = (body: Uint8Array) => {
-      install(call => call.url.includes('myqcloud.com') ? new Response(body) : ok({
+      install(call => call.url.includes('myqcloud.com') ? new Response(responseBody(body)) : ok({
         media_type: 3,
         url_info: { url: 'https://pkb.ima.myqcloud.com/guide.docx' },
       }))
