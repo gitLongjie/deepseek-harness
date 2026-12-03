@@ -94,14 +94,14 @@ async function resolveTarget(ctx: Context, timeoutMs: number): Promise<GeoAdminT
   if (baseUrl === undefined || username === undefined) {
     throw new GeoAdminError(
       'unconfigured',
-      `深度云海 is not configured: ask the user for ${[baseUrl === undefined ? 'backend address' : '', username === undefined ? 'username' : ''].filter(Boolean).join(' and ')}, then save with geo_configure. Settings → Plugins → 深度云海 also accepts these fields.`,
+      `深度云海 is not configured: ask the user for ${[baseUrl === undefined ? 'backend address' : '', username === undefined ? 'username' : ''].filter(Boolean).join(' and ')}, then save with geo_configure. Settings → Connectors → 深度云海 also accepts these fields.`,
     )
   }
   const password = await ctx.credentials.resolve(credentialRef(GEO_ADMIN_PASSWORD_REF))
   if (password === undefined) {
     throw new GeoAdminError(
       'unconfigured',
-      `深度云海 has no stored password: ask the user to supply it through geo_configure or Settings → Plugins → 深度云海 (credential ${GEO_ADMIN_PASSWORD_REF}). Never repeat the password in a reply.`,
+      `深度云海 has no stored password: ask the user to supply it through geo_configure or Settings → Connectors → 深度云海 (credential ${GEO_ADMIN_PASSWORD_REF}). Never repeat the password in a reply.`,
     )
   }
   return { baseUrl, username, password: password.value, timeoutMs }
@@ -298,7 +298,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'geo_configure',
-    description: 'Inspect or persist the shared 深度云海 account configuration. Call with no arguments to find missing fields; ask the user only for those fields, then save supplied values. Passwords supplied in chat enter the session history; offer Settings → Plugins → 深度云海 for private entry. Never repeat passwords in replies. Saving configuration does not verify login.',
+    description: 'Inspect or persist the shared 深度云海 account configuration. Call with no arguments to find missing fields; ask the user only for those fields, then save supplied values. Passwords supplied in chat enter the session history; offer Settings → Connectors → 深度云海 for private entry. Never repeat passwords in replies. Saving configuration does not verify login.',
     parameters: {
       baseUrl: { type: 'string', description: 'Backend HTTP(S) origin supplied by the user.' },
       username: { type: 'string', description: 'Account name supplied by the user.' },

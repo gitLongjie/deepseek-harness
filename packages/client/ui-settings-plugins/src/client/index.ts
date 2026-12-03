@@ -2,8 +2,8 @@
  * Built-in plugins settings section, browser half: the shell around the
  * feature-owned tabs registered into `settings.plugins.tab` (the read-only
  * inventory ships one). The configuration pages of the host-plane plugins
- * live in their own companion packages. This section also contributes the
- * shared GEO account card while its Host configuration is available.
+ * live in their own companion packages. The 深度云海 account is a connector,
+ * published into the connector directory while its Host configuration is available.
  */
 
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
@@ -20,8 +20,7 @@ import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { PluginsSettingsSection } from './PluginsSettingsSection.tsx'
 import type { PluginsSettingsSectionInjected, PluginsSettingsTabEntry } from './PluginsSettingsSection.tsx'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
-import { GeoAdminCard } from './GeoAdminCard.tsx'
-import { GEO_ADMIN_NS, GeoAdminCardController, type GeoAdminSettings } from './geo-admin-card-controller.ts'
+import { GEO_ADMIN_NS, GeoAdminCardController, type GeoAdminCardState, type GeoAdminSettings } from './geo-admin-card-controller.ts'
 import { ConnectorButton, ConnectorsSection, type ConnectorInjected } from './ConnectorsSection.tsx'
 import { connectorsEn, connectorsLocale, connectorsZh } from './connectors-locales.ts'
 
@@ -44,10 +43,21 @@ export function apply(ctx: ClientContext): void {
   const connectorLabel = ctx.locale.bind(connectorsLocale)
   ctx.effect(() => ctx.locale.register(connectorsLocale, { en: connectorsEn, zh: connectorsZh }), 'ui-settings-plugins: connector dictionaries')
   const connectorSelection = createSnapshotStore<string | undefined>(undefined)
+  const geoAdmin = createSnapshotStore<GeoAdminCardState | undefined>(undefined)
+  const geoApi = {
+    edit: (_field: string, _text: string) => {},
+    save: () => {},
+    discard: () => {},
+    disconnect: (): Promise<boolean> => Promise.resolve(false),
+  }
   const connectorFace: ConnectorInjected = {
     openConnectors: () => { ctx.emit('settings/open-section', CONNECTORS_SECTION) },
     selectConnector: (id) => { connectorSelection.set(id) },
-    hooks: { connectorSelection },
+    editGeo: (field, text) => { geoApi.edit(field, text) },
+    saveGeo: () => { geoApi.save() },
+    discardGeo: () => { geoApi.discard() },
+    disconnectGeo: () => geoApi.disconnect(),
+    hooks: { connectorSelection, geoAdmin },
   }
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: CONNECTORS_SECTION, order: 16,
@@ -63,15 +73,30 @@ export function apply(ctx: ClientContext): void {
   // service. `remote` alone throws on the first password read or write, and
   // the card then reports the save as refused.
   ctx.inject(['configForms', 'remote', 'remote.credentials'], (ctx) => {
-    const card = new GeoAdminCardController(ctx.configForms.get<GeoAdminSettings>(GEO_ADMIN_NS), ctx)
-    ctx.effect(() => ctx.remote.$on('credentials/reference-updated', (ref) => {
-      card.refreshCredential(ref)
-    }), 'ui-settings-plugins: geo password status')
-    ctx.effect(() => ctx.configForms.whileServed([GEO_ADMIN_NS], () =>
-      ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
-        name: 'settings.plugins.tab', id: GEO_ADMIN_NS, order: 10,
-        label: () => t('geoTitle'), locale: NS, inject: () => card.inject(),
-      }, GeoAdminCard))), 'ui-settings-plugins: geo account card')
+    ctx.effect(() => ctx.configForms.whileServed([GEO_ADMIN_NS], () => {
+      const card = new GeoAdminCardController(ctx.configForms.get<GeoAdminSettings>(GEO_ADMIN_NS), ctx)
+      const face = card.inject()
+      geoApi.edit = face.edit
+      geoApi.save = face.save
+      geoApi.discard = face.discard
+      geoApi.disconnect = () => card.disconnect()
+      const publish = () => { geoAdmin.set(face.hooks.geoAdminCard.getSnapshot()) }
+      publish()
+      const offCredential = ctx.remote.$on('credentials/reference-updated', (ref) => {
+        card.refreshCredential(ref)
+      })
+      const offCard = face.hooks.geoAdminCard.subscribe(publish)
+      return () => {
+        offCredential()
+        offCard()
+        geoAdmin.set(undefined)
+        if (connectorSelection.getSnapshot() === GEO_ADMIN_NS) connectorSelection.set(undefined)
+        geoApi.edit = () => {}
+        geoApi.save = () => {}
+        geoApi.discard = () => {}
+        geoApi.disconnect = () => Promise.resolve(false)
+      }
+    }), 'ui-settings-plugins: geo connector')
   })
 
   let tabsVersion = -1

@@ -29,7 +29,11 @@ function credentialsApi(configuredValue: boolean, writable = true) {
     configured = true
     return Promise.resolve({ ok: true as const, value: undefined })
   })
-  return { ctx: ctxWith({ credentials: { describe, set } }), describe, set }
+  const unset = vi.fn(() => {
+    configured = false
+    return Promise.resolve({ ok: true as const, value: undefined })
+  })
+  return { ctx: ctxWith({ credentials: { describe, set, unset } }), describe, set, unset }
 }
 
 /** A Host that accepts every settings write. */
@@ -237,6 +241,50 @@ describe('GeoAdminCardController', () => {
 
     await vi.waitFor(() => { expect(describe).toHaveBeenCalledTimes(2) })
     expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true)
+  })
+
+  it('clears the account name and password on disconnect', async () => {
+    const host = acceptingHost()
+    const credentials = credentialsApi(true)
+    const controller = new GeoAdminCardController(host.scope, credentials.ctx)
+    await vi.waitFor(() => { expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true) })
+
+    await expect(controller.disconnect()).resolves.toBe(true)
+
+    expect(host.unset).toHaveBeenCalledWith('username')
+    expect(credentials.unset).toHaveBeenCalledWith(GEO_ADMIN_PASSWORD_REF)
+    expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(false)
+  })
+
+  it('reports disconnect failure when the profile refuses the account name', async () => {
+    const host = acceptingHost()
+    host.unset.mockRejectedValueOnce(new Error('read-only'))
+    const credentials = credentialsApi(true)
+    const controller = new GeoAdminCardController(host.scope, credentials.ctx)
+    await vi.waitFor(() => { expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true) })
+
+    await expect(controller.disconnect()).resolves.toBe(false)
+  })
+
+  it('reports disconnect failure when the password cannot be cleared', async () => {
+    const host = acceptingHost()
+    const credentials = credentialsApi(true)
+    credentials.unset.mockResolvedValueOnce({ ok: false, error: new RemoteError('gateway/internal', 'unavailable', {}) })
+    const controller = new GeoAdminCardController(host.scope, credentials.ctx)
+    await vi.waitFor(() => { expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true) })
+
+    await expect(controller.disconnect()).resolves.toBe(false)
+    expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true)
+  })
+
+  it('reports disconnect failure when the credentials domain cannot be reached', async () => {
+    const host = acceptingHost()
+    const credentials = credentialsApi(true)
+    credentials.unset.mockRejectedValueOnce(new Error('down'))
+    const controller = new GeoAdminCardController(host.scope, credentials.ctx)
+    await vi.waitFor(() => { expect(controller.inject().hooks.geoAdminCard.getSnapshot().passwordConfigured).toBe(true) })
+
+    await expect(controller.disconnect()).resolves.toBe(false)
   })
 
   it('ignores a change report for another reference', () => {

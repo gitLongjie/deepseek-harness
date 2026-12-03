@@ -341,14 +341,14 @@ describe('深度云海 tools', () => {
     expect(result.error.message).toContain('not mounted')
   })
 
-  it('names the settings page when the account is unset', async () => {
+  it('names the connector when the account is unset', async () => {
     const { ctx } = await harness()
     await ctx.settings.update('geo-admin', { baseUrl: 'http://localhost:8001' })
 
     const result = await call(ctx, 'geo_sites_list', {})
 
     if (!result.isError) throw new Error('expected a failure')
-    expect(result.error.message).toContain('Settings → Plugins → 深度云海')
+    expect(result.error.message).toContain('Settings → Connectors → 深度云海')
   })
 
   it('names the password reference when no password is stored', async () => {

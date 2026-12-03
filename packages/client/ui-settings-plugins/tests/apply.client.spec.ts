@@ -33,30 +33,96 @@ function declareRoot(slots: SlotRegistry): () => void {
 }
 
 describe('ui-settings-plugins apply', () => {
-  it('restores the account form as a tab when the host serves geo-admin', async () => {
+  it('publishes the account as a connector when the host serves geo-admin', async () => {
     const { ctx, slots } = await bench()
     const form = stubConfigForm()
     form.publish({ status: 'ready', writable: true, value: {}, base: {}, user: {} })
     const describe = vi.fn(async () => ({ ok: true, value: {} }))
+    const unset = vi.fn(async () => ({ ok: false as const, error: { message: 'refused' } }))
     ctx.provide('configForms', {
       get: () => form.scope,
       whileServed: (_namespaces: string[], register: (served: Set<string>) => () => void) => register(new Set(['geo-admin'])),
     } as never)
+    let credentialChanged: (ref: string) => void = () => {}
     ctx.provide('remote', {
-      credentials: { describe },
-      $on: () => () => {},
+      credentials: { describe, unset },
+      $on: (_event: string, listener: (ref: string) => void) => {
+        credentialChanged = listener
+        return () => {}
+      },
     } as never)
     // The card fiber names this service; without it the nested inject never runs.
     ctx.provide('remote.credentials', { describe })
     declareRoot(slots)
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
+    const connectors = slots.entries('settings.section').find(entry => entry.options.id === 'connectors')
+    const face = (connectors?.inject as () => {
+      openConnectors(): void
+      selectConnector(id: string | undefined): void
+      editGeo(field: string, text: string): void
+      saveGeo(): void
+      discardGeo(): void
+      disconnectGeo(): Promise<boolean>
+      hooks: {
+        connectorSelection: { getSnapshot(): string | undefined }
+        geoAdmin: { getSnapshot(): { available?: boolean } | undefined }
+      }
+    })()
     await vi.waitFor(() => {
-      expect(slots.entries('settings.plugins.tab').map(entry => entry.options.id)).toEqual(['geo-admin'])
+      expect(face.hooks.geoAdmin.getSnapshot()?.available).toBe(true)
     })
+    face.openConnectors()
+    face.selectConnector('geo-admin')
+    face.editGeo('username', 'editor')
+    face.saveGeo()
+    face.discardGeo()
+    credentialChanged('GEO_ADMIN_PASSWORD')
+    credentialChanged('OTHER')
+    await expect(face.disconnectGeo()).resolves.toBe(false)
     expect(describe).toHaveBeenCalledWith(['GEO_ADMIN_PASSWORD'])
-    await fiber.dispose()
+    expect(face.hooks.connectorSelection.getSnapshot()).toBe('geo-admin')
     expect(slots.entries('settings.plugins.tab')).toHaveLength(0)
+    await fiber.dispose()
+    face.editGeo('username', 'gone')
+    face.saveGeo()
+    face.discardGeo()
+    await expect(face.disconnectGeo()).resolves.toBe(false)
+    expect(face.hooks.geoAdmin.getSnapshot()).toBeUndefined()
+    expect(face.hooks.connectorSelection.getSnapshot()).toBeUndefined()
+    expect(slots.entries('settings.plugins.tab')).toHaveLength(0)
+  })
+
+  it('keeps connector edits inert until geo-admin is served', async () => {
+    const { ctx, slots } = await bench()
+    ctx.provide('configForms', {
+      get: () => stubConfigForm().scope,
+      whileServed: () => () => {},
+    } as never)
+    ctx.provide('remote', { credentials: { describe: vi.fn() }, $on: () => () => {} } as never)
+    ctx.provide('remote.credentials', { describe: vi.fn() })
+    slots.register({
+      name: 'root',
+      children: {
+        'settings.section': { kind: 'list', scope: 'root' },
+        'conversation.input.left': { kind: 'list', scope: 'session' },
+      },
+    } as never, () => null)
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    const connectors = slots.entries('settings.section').find(entry => entry.options.id === 'connectors')
+    const face = (connectors?.inject as () => {
+      editGeo(field: string, text: string): void
+      saveGeo(): void
+      discardGeo(): void
+      disconnectGeo(): Promise<boolean>
+    })()
+    face.editGeo('username', 'editor')
+    face.saveGeo()
+    face.discardGeo()
+    await expect(face.disconnectGeo()).resolves.toBe(false)
+    const button = slots.entries('conversation.input.left')[0]
+    expect(button?.inject).toBeTypeOf('function')
+    expect((button?.inject as () => unknown)()).toBeDefined()
   })
 
   it('keeps the host Loader entry inert', () => {
@@ -142,5 +208,28 @@ describe('ui-settings-plugins apply', () => {
     await fiber.dispose()
 
     expect(slots.entries('settings.section')).toHaveLength(0)
+  })
+
+  it('leaves a different composer selection in place when the account leaves', async () => {
+    const { ctx, slots } = await bench()
+    const form = stubConfigForm()
+    form.publish({ status: 'ready', writable: true, value: {}, base: {}, user: {} })
+    ctx.provide('configForms', {
+      get: () => form.scope,
+      whileServed: (_namespaces: string[], register: (served: Set<string>) => () => void) => register(new Set(['geo-admin'])),
+    } as never)
+    ctx.provide('remote', { credentials: { describe: vi.fn(async () => ({ ok: true, value: {} })) }, $on: () => () => {} } as never)
+    ctx.provide('remote.credentials', { describe: vi.fn() })
+    declareRoot(slots)
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    const connectors = slots.entries('settings.section').find(entry => entry.options.id === 'connectors')
+    const face = (connectors?.inject as () => {
+      selectConnector(id: string | undefined): void
+      hooks: { connectorSelection: { getSnapshot(): string | undefined } }
+    })()
+    face.selectConnector('nextcore')
+    await fiber.dispose()
+    expect(face.hooks.connectorSelection.getSnapshot()).toBe('nextcore')
   })
 })

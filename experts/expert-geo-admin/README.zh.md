@@ -11,11 +11,11 @@ kind: "package-reference"
 
 `@xmanrui/expert-geo-admin` 把「深度云海 GEO 专家」发布为 dsh 专家市场里可下载、可聘用的专家卡片。包内 `experts/geo-admin/` 是完整的专家目录（`preset.yml` 卡片元数据、`agent.cordis.yml` 组合、`skills/` 工具箱——`geo-admin-data` 后台操作流程与 `geo-outbound-prospecting` 海外获客流程），随包附带一个微同步插件，宿主每次启动把专家目录同步进 harness home 的用户预设根（`.agent-presets`），预设名单的用户根在下一次读取时即发现它（trust: user）。专家页对其的展示与聘用经由既有的 agentPresets 投影与暂存机制，本包不新增任何模型侧机制。
 
-该专家通过 `geo_*` 工具（`@deepseek-ai/dsh-tool-geo-admin`）查询并修改 GEO 多站点内容后台：列站点、列文章与读单篇、列栏目、新建/修改/删除文章、列 GEO 关键词任务并重试失败项、列/读/发起品牌可见度报告（并跟进生成任务）。另挂载 `web_search` / `web_fetch`（`@deepseek-ai/dsh-tool-web`）补充公开网页背景；搜索固定到 claw 网关的 `/v1/tools/search`，页面抓取保持本地 HTTP，后台落库数据仍以 `geo_*` 为准。后台地址与账号来自设置 → 插件 → 深度云海卡片，密码保存在 DSH 凭据存储的 `GEO_ADMIN_PASSWORD` 名下、每次调用时解析，工具结果不返回已保存的密码。缺失的字段可在聊天中提供并用 `geo_configure` 保存；聊天提供的密码会进入 Session 历史，设置卡片则提供私密密码录入。
+该专家通过 `geo_*` 工具（`@deepseek-ai/dsh-tool-geo-admin`）查询并修改 GEO 多站点内容后台：列站点、列文章与读单篇、列栏目、新建/修改/删除文章、列 GEO 关键词任务并重试失败项、列/读/发起品牌可见度报告（并跟进生成任务）。另挂载 `web_search` / `web_fetch`（`@deepseek-ai/dsh-tool-web`）补充公开网页背景；搜索固定到 claw 网关的 `/v1/tools/search`，页面抓取保持本地 HTTP，后台落库数据仍以 `geo_*` 为准。后台地址与账号来自设置 → 连接器 → 深度云海发布，密码保存在 DSH 凭据存储的 `GEO_ADMIN_PASSWORD` 名下、每次调用时解析，工具结果不返回已保存的密码。缺失的字段可在聊天中提供并用 `geo_configure` 保存；聊天提供的密码会进入 Session 历史，连接器则提供私密密码录入。
 
 ## 使用本包
 
-在插件市场安装本包（或 `pnpm add @xmanrui/expert-geo-admin` 到受管 profile 后重启宿主）。专家即出现在专家页，聘用到新对话会真实组装该专家。首次使用前在「设置 → 插件 → 深度云海」填一次后台地址、账号与密码。
+在插件市场安装本包（或 `pnpm add @xmanrui/expert-geo-admin` 到受管 profile 后重启宿主）。专家即出现在专家页，聘用到新对话会真实组装该专家。首次使用前在「设置 → 连接器 → 深度云海发布」填一次后台地址、账号与密码。
 
 `dsh.expert.roots` 声明包内专家根；`dsh.bundle.patch` 声明激活补丁（archify skill-root 先例的 `!!js` 锚定，包不携带对 harness 自身的依赖）。
 

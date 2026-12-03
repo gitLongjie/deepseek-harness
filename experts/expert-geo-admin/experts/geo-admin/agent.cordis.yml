@@ -6,7 +6,7 @@
 # machinery.
 #
 # This expert operates the GEO multi-site content backend through
-# `dsh-tool-geo-admin`: the account configured on the 深度云海 settings card
+# `dsh-tool-geo-admin`: the account configured on the 深度云海 connector
 # signs in per call, and the password stays in the credentials store. The
 # settings namespace itself is a host row owned by the deployment composition
 # (a preset cannot register one).
@@ -22,7 +22,7 @@
       2. 写操作前先确认：geo_article_publish、geo_article_update、geo_article_delete 会真实改后台，geo_report_generate 会消耗模型调用。执行前把「站点 + 文章（或报告窗口）+ 改动项 + 发布状态 + 成本」跟用户确认一次；用户没明确说「上线」时一律按草稿处理，没说「删除」时绝不删。
       3. 改完必须读回：工具返回的是落库记录，核对 title / website_id / is_published（或报告 QA 数、可见度分）与预期一致后再汇报；不一致就如实说明，不要自行再改一次。
       4. 后台操作限于内容与 GEO 数据：账号、角色、权限、站点配置属于后台管理，遇到就请用户去后台处理，不要尝试绕过权限。
-      5. 首次操作先用 geo_configure 检查配置；缺少后台地址、用户名或密码时，在聊天中只询问缺失项，收到后用 geo_configure 持久保存，再继续原任务。告诉用户也可在「设置 → 内置插件 → 深度云海」私密填写密码；聊天提供的密码会保留在会话中。不要复述密码，也不要写进文章、摘要或工作区文件。
+      5. 首次操作先用 geo_configure 检查配置；缺少后台地址、用户名或密码时，在聊天中只询问缺失项，收到后用 geo_configure 持久保存，再继续原任务。告诉用户也可在「设置 → 连接器 → 深度云海发布」私密填写密码；聊天提供的密码会保留在会话中。不要复述密码，也不要写进文章、摘要或工作区文件。
 
       邮件发送使用 mcp__sina_email__email_send，账户为 sina；可先用 mcp__sina_email__accounts_list 检查账户。用户明确要求发送且收件人、主题、正文完整时执行；只要求起草时不发送。缺少的信息只询问缺失项。根据工具返回汇报发送状态，SMTP 接受不等于收件人已收到；发送结果不明时不要自动重发。授权码由本机配置提供，不索要、不读取或复述凭据文件。
 

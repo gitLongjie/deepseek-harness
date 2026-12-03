@@ -38,7 +38,7 @@ The package has two entries:
   name: '@deepseek-ai/dsh-tool-geo-admin'
 ```
 
-Composition config is the base layer; a value saved on the settings page overlays it. `GEO_ADMIN_PASSWORD` in the launching environment also satisfies the credential reference.
+Composition config is the base layer; a value saved from the connector overlays it. `GEO_ADMIN_PASSWORD` in the launching environment also satisfies the credential reference.
 
 ## Tools
 
@@ -79,7 +79,7 @@ No runtime invariant companion is published: the settings registration and the p
 
 #### What the model sees
 
-The fourteen tools appear only in a session whose preset mounts this package. Their descriptions state the confirmation rules (draft by default, read back after a write, no blind retry, report generation costs model calls), and their results render as short text: a site list, a page of rows, one article, one report with its brand ranking, or one job's status. `geo_configure` reports missing field names, and when nothing is missing it names the configured origin and account. It never returns a password. Experts ask for missing fields, save them, then resume the task. Addresses and usernames persist in the active profile; passwords persist in the credential store. Chat-supplied passwords enter Session history, so the settings card offers private password entry. Saving does not authenticate: `geo_sites_list` verifies login. Writes to settings and credentials are separate; a failure can leave one saved, and the next inspection reports what remains missing.
+The fourteen tools appear only in a session whose preset mounts this package. Their descriptions state the confirmation rules (draft by default, read back after a write, no blind retry, report generation costs model calls), and their results render as short text: a site list, a page of rows, one article, one report with its brand ranking, or one job's status. `geo_configure` reports missing field names, and when nothing is missing it names the configured origin and account. It never returns a password. Experts ask for missing fields, save them, then resume the task. Addresses and usernames persist in the active profile; passwords persist in the credential store. Chat-supplied passwords enter Session history, so the connector offers private password entry. Saving does not authenticate: `geo_sites_list` verifies login. Writes to settings and credentials are separate; a failure can leave one saved, and the next inspection reports what remains missing.
 
 #### Token effect
 
@@ -99,4 +99,4 @@ None. Tool schemas and results are part of the request, so the usual tool-catalo
 
 ### Dev Note
 
-The tools are thin REST adapters over the backend's `/api/v1` surface: every call signs in with the configured username and the per-call `GEO_ADMIN_PASSWORD` credential, carries the resulting bearer token, and refuses redirects. The `./settings` entry registers the `geo-admin` namespace once per process and publishes the live view the desktop settings card reads.
+The tools are thin REST adapters over the backend's `/api/v1` surface: every call signs in with the configured username and the per-call `GEO_ADMIN_PASSWORD` credential, carries the resulting bearer token, and refuses redirects. The `./settings` entry registers the `geo-admin` namespace once per process and publishes the live view the 深度云海 connector reads.

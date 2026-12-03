@@ -65,7 +65,7 @@ export interface GeoAdminCardFace extends CardActions {
   }
 }
 
-/** Bridges the `geo-admin` scope and the credentials domain onto the card. */
+/** Bridges the `geo-admin` scope and the credentials domain onto the connector. */
 export class GeoAdminCardController {
   private readonly form: CardForm<GeoAdminSettings>
   private readonly store: SnapshotStore<GeoAdminCardState>
@@ -85,7 +85,7 @@ export class GeoAdminCardController {
    *   answers for the fixed password reference.
    */
   constructor(
-    scope: ConfigForm<GeoAdminSettings>,
+    private readonly scope: ConfigForm<GeoAdminSettings>,
     private readonly ctx: ClientContext,
   ) {
     this.form = new CardForm(
@@ -104,6 +104,32 @@ export class GeoAdminCardController {
    */
   inject(): GeoAdminCardFace {
     return { hooks: { geoAdminCard: this.store }, ...this.form.actions() }
+  }
+
+  /**
+   * Clear the saved account name and password.
+   * @returns whether both stores report the account gone afterwards.
+   */
+  async disconnect(): Promise<boolean> {
+    this.form.actions().discard()
+    let settingsOk = false
+    try {
+      settingsOk = await this.scope.unset('username')
+    } catch (_rejected: unknown) {
+      // The profile refused the account-name clear. The password clear still
+      // runs, and the caller reports the disconnect as failed.
+      settingsOk = false
+    }
+    let response: { ok: boolean } | undefined
+    try {
+      response = await this.ctx.remote.credentials.unset(GEO_ADMIN_PASSWORD_REF)
+    } catch (_unreachable: unknown) {
+      // The credentials domain did not answer. The caller reports the disconnect as failed.
+      response = undefined
+    }
+    await this.readCredential()
+    const passwordCleared = response !== undefined && response.ok && this.credential?.configured !== true
+    return settingsOk && passwordCleared
   }
 
   /**
