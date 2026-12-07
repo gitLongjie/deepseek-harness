@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-knowledge-base` 是 dsh Web 客户端的知识页面:侧边栏的一个入口行在会话区打开该页——库列表与文档浏览器(名称/类型/更新时间)并列,带内联文档搜索、部署控制台动作,以及每个库的"提问"动作(新建会话)。数据经 `knowledgeBase` Remote 命名空间到达,因此页面对 WeKnora 的传输一无所知也能渲染。
+`dsh-client-ui-knowledge-base` 是 dsh Web 客户端的知识页面:侧边栏的一个入口行在会话区打开该页——库列表与文档浏览器(名称/类型/更新时间)并列,带内联文档搜索、部署控制台动作,以及每个库的"提问"动作(新建会话)。输入框底部持续显示当前会话绑定的知识库,点击可打开 @ 选择器切换。数据经 `knowledgeBase` Remote 命名空间到达,因此页面对 WeKnora 的传输一无所知也能渲染。
 
 ## 目录
 
@@ -48,12 +48,13 @@ Web bundle 默认挂载本插件;移除该行(连同 `kb-ima` 与 `kb-gateway` �
 <details>
 <summary>实现内部——点击展开</summary>
 
-两个插槽注册:`KnowledgeBaseSection` 填充 `sidebar.knowledge`,带持久化折叠 store、覆盖 Remote 面与 Workspace UI 共享新建会话动作的 inject 工厂,以及本包的 `knowledge` 词典命名空间。头部、搜索与竖轨惯例镜像工作区浏览器,让两个分区读起来是一个区域。
+插槽注册:`KnowledgeBaseSection` 填充 `sidebar.knowledge`,带持久化折叠 store、覆盖 Remote 面与 Workspace UI 共享新建会话动作的 inject 工厂,以及本包的 `knowledge` 词典命名空间。`KnowledgeLibrary` 填充会话区知识页面,`KnowledgeComposerLabel` 填充 `conversation.input.right`,在输入框工具栏显示绑定知识库并提供 @ 选择器快捷入口。头部、搜索与竖轨惯例镜像工作区浏览器,让两个分区读起来是一个区域。
 
 | 文件 | 拥有 |
 |---|---|
 | `src/client/index.ts` | `sidebar.knowledge` 注册、词典与 inject 工厂 |
 | `src/client/KnowledgeBaseSection.tsx` | 分区:头部、搜索、状态、库行、竖轨 |
+| `src/client/KnowledgeComposerLabel.tsx` | 输入框工具栏上的绑定知识库控件 |
 | `src/client/stores.ts` | 持久化折叠 store |
 | `src/client/contract/slots.ts` | 注入共享与 props 组合 |
 
@@ -83,7 +84,7 @@ Web bundle 默认挂载本插件;移除该行(连同 `kb-ima` 与 `kb-gateway` �
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **提问标明当前库** — 提问,以及在输入框里 @ 选中的库,都会把该库写进提示并显示在会话标题上。挂载了工具服务时,IMA 提供者注册 `search_knowledge`、`import_knowledge` 和 `rename_knowledge`。库名右侧的「…」可以改名。
+- **提问标明当前库** — 提问,以及在输入框里 @ 选中的库,都会把该库写进提示并显示在输入框工具栏。挂载了工具服务时,IMA 提供者注册 `search_knowledge`、`import_knowledge`、`rename_knowledge` 和 `delete_knowledge`。`delete_knowledge` 先询问用户,确认后才删除。库名右侧的「…」可以改名或删除。
 
 <a id="dev-note"></a>
 ### 开发备注

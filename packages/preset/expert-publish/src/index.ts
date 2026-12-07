@@ -65,7 +65,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     root: resolveExpertRoot(config.root, dshHomePath('published-experts')),
     owned,
     register: definition => ctx.agentPresets.register(definition),
-    hasId: async id => (await ctx.agentPresets.list()).some(row => row.id === id),
+    // Roster membership only: `list` audits mounted preset trees, and its
+    // settlement wait would deadlock this row's own activation at boot.
+    hasId: async id => ctx.agentPresets.has(id),
   }
   ctx.provide('expertPublisher', publisher)
   ctx.effect(() => async () => {

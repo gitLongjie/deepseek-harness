@@ -140,6 +140,13 @@ export type KnowledgePageInjected = {
   /** Close the rename editor without changing the name. */
   cancelRename: () => void
   /**
+   * Delete one knowledge base. The page has already asked the user.
+   * @param input - the base and the name currently shown.
+   */
+  deleteBase: (input: { id: string; currentName?: string }) => Promise<{ id: string }>
+  /** Close the delete confirmation without removing the base. */
+  cancelDelete: () => void
+  /**
    * Open or close the shared menu for one base row.
    * @param id - the base the menu acts on.
    * @param name - the name captured with that base.
@@ -148,7 +155,7 @@ export type KnowledgePageInjected = {
   openBaseMenu: (id: string, name: string, point: { x: number; y: number }) => void
   /**
    * Start a New Session that answers from one base. The composer names that base,
-   * and the session header keeps the same name after the page closes.
+   * and its tool row keeps the same name after the page closes.
    * @param base - the base whose documents are on screen.
    */
   startSession: (base: KnowledgeBaseRow) => void

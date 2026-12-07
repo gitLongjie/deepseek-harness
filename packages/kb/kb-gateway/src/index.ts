@@ -87,6 +87,16 @@ export class KnowledgeBaseGateway extends TypertRemoteService {
   }
 
   /**
+   * Delete one knowledge base.
+   * @param request - the base, and the name last shown when the caller has one.
+   * @returns the id that was removed.
+   */
+  @Remote('delete')
+  async delete(request: { id: KnowledgeBaseId; currentName?: string }): Promise<{ id: KnowledgeBaseId }> {
+    return this.knowledgeBase.delete(request)
+  }
+
+  /**
    * Add one file to a knowledge base.
    * @param request - the opaque base identity, the file name, and the base64 body.
    * @returns the new document identity.

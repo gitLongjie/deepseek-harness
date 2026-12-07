@@ -103,10 +103,10 @@ describe('ConnectorsSection', () => {
         passwordConfigured: false,
       }),
     })
-    const card = (await screen.findByRole('heading', { name: '深度云海 publishing' })).closest('li')
+    const card = (await screen.findByRole('heading', { name: '深度云海' })).closest('li')
     if (card === null) throw new Error('missing 深度云海 card')
     fireEvent.click(within(card).getByRole('button', { name: 'Connect' }))
-    const dialog = screen.getByRole('dialog', { name: '深度云海 publishing' })
+    const dialog = screen.getByRole('dialog', { name: '深度云海' })
     fireEvent.change(dialog.querySelector('input[name="username"]')!, { target: { value: ' editor ' } })
     fireEvent.change(dialog.querySelector('input[name="password"]')!, { target: { value: 'secret' } })
     fireEvent.submit(dialog.querySelector('form')!)
@@ -118,7 +118,7 @@ describe('ConnectorsSection', () => {
 
   it('disconnects a connected 深度云海 account', async () => {
     const { props } = renderSection(undefined, vi.fn(), { nextcore: 'disconnected', geo: geoState() })
-    expect(await screen.findByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '深度云海' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     expect(props.disconnectGeo).toHaveBeenCalledTimes(1)
@@ -126,13 +126,13 @@ describe('ConnectorsSection', () => {
 
   it('shows 深度云海 while NextCore is still loading and reports a NextCore failure beside it', async () => {
     const loading = renderSection(undefined, vi.fn(), { nextcore: 'pending', geo: geoState() })
-    expect(await screen.findByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '深度云海' })).toBeTruthy()
     expect(screen.queryByLabelText('Loading connectors')).toBeNull()
     loading.unmount()
 
     renderSection(undefined, vi.fn(), { nextcore: 'unavailable', geo: geoState() })
     expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the NextCore connector')
-    expect(screen.getByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '深度云海' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(fetch).toHaveBeenCalledTimes(2)
   })
@@ -146,9 +146,9 @@ describe('ConnectorsSection', () => {
       }),
     })
     expect(await screen.findByRole('heading', { name: 'NextCore' })).toBeTruthy()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search connectors' }), { target: { value: 'publishing' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search connectors' }), { target: { value: '深度云海' } })
     expect(screen.queryByRole('heading', { name: 'NextCore' })).toBeNull()
-    expect(screen.getByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '深度云海' })).toBeTruthy()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search connectors' }), { target: { value: 'missing' } })
     expect(screen.getByText('No matching connectors.')).toBeTruthy()
   })
@@ -167,7 +167,7 @@ describe('ConnectorsSection', () => {
 
   it('reports a failed 深度云海 disconnect and drops a cancelled edit', async () => {
     const { props, rerender } = renderSection(undefined, vi.fn(), { nextcore: 'disconnected', geo: geoState() })
-    expect(await screen.findByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '深度云海' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
     vi.mocked(props.disconnectGeo).mockResolvedValueOnce(false)
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
@@ -288,14 +288,14 @@ describe('NextCore account dialog', () => {
       nextcore: 'disconnected',
       geo: geoState({ fields: {}, passwordConfigured: false }),
     })
-    const missingCard = (await screen.findByRole('heading', { name: '深度云海 publishing' })).closest('li')
+    const missingCard = (await screen.findByRole('heading', { name: '深度云海' })).closest('li')
     if (missingCard === null) throw new Error('missing 深度云海 card')
     fireEvent.click(within(missingCard).getByRole('button', { name: 'Connect' }))
     fireEvent.submit(screen.getByRole('dialog').querySelector('form')!)
     missing.unmount()
 
     const { props } = renderSection(undefined, vi.fn(), { nextcore: 'disconnected', geo: geoState() })
-    expect(await screen.findByRole('heading', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '深度云海' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
     fireEvent.submit(screen.getByRole('dialog').querySelector('form')!)
@@ -305,7 +305,7 @@ describe('NextCore account dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(props.discardGeo).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: '深度云海 publishing' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: '深度云海' })).toBeTruthy()
   })
 
   it('drops a 深度云海 selection that is no longer connected', async () => {
@@ -356,6 +356,6 @@ describe('ConnectorButton', () => {
   it('names 深度云海 when that connector is current', () => {
     render(<ConnectorButton {...connectorButtonProps('geo-admin')} />)
 
-    expect(screen.getByRole('button', { name: '深度云海 publishing' }).textContent).toBe('深度云海 publishing')
+    expect(screen.getByRole('button', { name: '深度云海' }).textContent).toBe('深度云海')
   })
 })

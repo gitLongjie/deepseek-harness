@@ -69,7 +69,7 @@ yml 中缺席的每个连接字段先经信任环境层解析,再到内置默认
 <a id="model-experience"></a>
 ## 模型体验
 
-宿主提供 `tools` 时,提供者注册 `search_knowledge`、`import_knowledge` 和 `rename_knowledge`。`search_knowledge` 只检索传入的 `baseId`,并返回至多三段短摘录。`import_knowledge` 按绝对路径把本机文件导入同一个库。`rename_knowledge` 修改该库的显示名称。
+宿主提供 `tools` 时,提供者注册 `search_knowledge`、`import_knowledge`、`rename_knowledge` 和 `delete_knowledge`。`search_knowledge` 只检索传入的 `baseId`,并返回至多三段短摘录。`import_knowledge` 按绝对路径把本机文件导入同一个库。`rename_knowledge` 修改该库的显示名称。`delete_knowledge` 先询问用户,确认后才删除该库。
 
 #### KV 缓存效应
 

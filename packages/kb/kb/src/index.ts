@@ -101,6 +101,16 @@ export abstract class KnowledgeBase extends Service {
     void input
     return Promise.reject(new Error('this knowledge base does not accept renames'))
   }
+
+  /**
+   * Delete one knowledge base. A provider that cannot remove bases rejects.
+   * @param input - the base, and the name last shown when the caller has one.
+   * @returns the id that was removed.
+   */
+  delete(input: { readonly id: KnowledgeBaseId; readonly currentName?: string }): Promise<{ readonly id: KnowledgeBaseId }> {
+    void input
+    return Promise.reject(new Error('this knowledge base does not accept deletes'))
+  }
 }
 
 export default KnowledgeBase

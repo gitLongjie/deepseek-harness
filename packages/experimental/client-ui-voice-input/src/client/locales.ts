@@ -6,6 +6,8 @@ export const NS = 'voice-input'
 /** Chinese dictionary and key source. */
 export const zh = {
   dictate: '听写',
+  speak: '朗读',
+  stopSpeak: '停止朗读',
   'setupPrompt.title': '使用语音输入前需要安装',
   'setupPrompt.body': '语音输入插件已开启。首次使用需要在本机下载并准备识别模型，请前往插件详情页查看空间、内存和时间说明，再开始安装。',
   'setupPrompt.later': '稍后',
@@ -110,6 +112,8 @@ export type VoiceKey = keyof typeof zh
 /** English dictionary with the same complete key set. */
 export const en: Record<VoiceKey, string> = {
   dictate: 'Dictate',
+  speak: 'Read aloud',
+  stopSpeak: 'Stop reading',
   'setupPrompt.title': 'Set up voice input before recording',
   'setupPrompt.body': 'Voice input is enabled. First use requires downloading and preparing local recognition models. Open the plugin details to review disk space, memory and time estimates before starting setup.',
   'setupPrompt.later': 'Later',
@@ -218,6 +222,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   'dictate': 'ディクテーション',
+  speak: '読み上げ',
+  stopSpeak: '読み上げを停止',
   'setupPrompt.title': '録音前に音声入力を設定してください',
   'setupPrompt.body': '音声入力が有効です。初回利用時はローカル認識モデルのダウンロードと準備が必要です。プラグインの詳細を開き、セットアップを開始する前にディスク容量、メモリ、所要時間の目安を確認してください。',
   'setupPrompt.later': '後で',
@@ -331,6 +337,8 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   dictate: 'Dictar',
+  speak: 'Leer en voz alta',
+  stopSpeak: 'Detener la lectura',
   'setupPrompt.title': 'Configurar la entrada de voz antes de grabar',
   'setupPrompt.body': 'La entrada de voz está habilitada. El primer uso requiere descargar y preparar modelos de reconocimiento local. Abra los detalles del complemento para revisar las estimaciones de espacio en disco, memoria y tiempo antes de comenzar la configuración.',
   'setupPrompt.later': 'Más tarde',
@@ -432,6 +440,8 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   dictate: 'Dicter',
+  speak: 'Lire à voix haute',
+  stopSpeak: 'Arrêter la lecture',
   'setupPrompt.title': "Configurer la saisie vocale avant l'enregistrement",
   'setupPrompt.body': "La saisie vocale est activée. La première utilisation nécessite le téléchargement et la préparation de modèles de reconnaissance locaux. Ouvrez les détails du plugin pour consulter les estimations d'espace disque, de mémoire et de temps avant de démarrer l'installation.",
   'setupPrompt.later': 'Plus tard',
@@ -533,6 +543,8 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   dictate: 'Diktieren',
+  speak: 'Vorlesen',
+  stopSpeak: 'Vorlesen beenden',
   'setupPrompt.title': 'Richten Sie vor der Aufnahme die Spracheingabe ein',
   'setupPrompt.body': 'Die Spracheingabe ist aktiviert. Für die erste Verwendung müssen lokale Erkennungsmodelle heruntergeladen und vorbereitet werden. Öffnen Sie die Plugin-Details, um die Schätzungen zu Speicherplatz, Speicher und Zeit zu überprüfen, bevor Sie mit der Einrichtung beginnen.',
   'setupPrompt.later': 'Später',
@@ -634,6 +646,8 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   dictate: 'Диктовать',
+  speak: 'Озвучить',
+  stopSpeak: 'Остановить озвучивание',
   'setupPrompt.title': 'Настройте голосовой ввод перед записью',
   'setupPrompt.body': 'Голосовой ввод включен. Для первого использования требуется загрузка и подготовка моделей локального распознавания. Откройте сведения о плагине, чтобы просмотреть оценки дискового пространства, памяти и времени перед началом установки.',
   'setupPrompt.later': 'Позже',
@@ -735,6 +749,8 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   dictate: 'Ditar',
+  speak: 'Ler em voz alta',
+  stopSpeak: 'Parar a leitura',
   'setupPrompt.title': 'Configure a entrada de voz antes de gravar',
   'setupPrompt.body': 'A entrada de voz está habilitada. A primeira utilização requer o download e a preparação de modelos de reconhecimento local. Abra os detalhes do plug-in para revisar as estimativas de espaço em disco, memória e tempo antes de iniciar a configuração.',
   'setupPrompt.later': 'Mais tarde',

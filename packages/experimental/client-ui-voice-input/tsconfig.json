@@ -22,6 +22,9 @@
       "path": "../../client/locale/tsconfig.client.json"
     },
     {
+      "path": "../../client/ui-chat/tsconfig.client.json"
+    },
+    {
       "path": "../../client/ui-conversation/tsconfig.client.json"
     },
     {

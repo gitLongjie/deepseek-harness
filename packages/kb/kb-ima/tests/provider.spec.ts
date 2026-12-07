@@ -1148,4 +1148,81 @@ describe('kb-ima provider', () => {
     await expect(tool.execute({ baseId: 'kb-9', name: ' 新名称 ' })).resolves.toEqual({ id: 'kb-9', name: '新名称' })
   })
 
+  it('registers delete_knowledge and deletes only after the user confirms', async () => {
+    type DeleteTool = {
+      name: string
+      execute: (
+        args: { baseId: string; name: string },
+        exec: { signal?: AbortSignal; agent?: unknown },
+      ) => Promise<{ deleted: boolean; id: string; name: string }>
+    }
+    let registered: DeleteTool | undefined
+    let selected: readonly string[] = ['取消']
+    let answeredId = 'delete-knowledge'
+    const asked: unknown[] = []
+    const ctx = new Context()
+    new MapCredentials(ctx, {
+      IMA_OPENAPI_CLIENTID: 'client-1',
+      IMA_OPENAPI_APIKEY: 'key-1',
+    })
+    ctx.provide('tools', {
+      register(definition: DeleteTool) {
+        if (definition.name === 'delete_knowledge') registered = definition
+        return () => {}
+      },
+    } as never)
+    ctx.provide('userQuestions', {
+      ask: async (request: unknown) => {
+        asked.push(request)
+        return { answers: [{ id: answeredId, selected }] }
+      },
+    } as never)
+    const provider = new ImaKnowledgeBase(ctx, {})
+    await vi.waitFor(() => {
+      expect(registered?.name).toBe('delete_knowledge')
+    })
+    const tool = registered
+    if (tool === undefined) throw new Error('tool was not registered')
+    await expect(tool.execute({ baseId: '', name: '旧库' }, {})).rejects.toThrow(/required/)
+    await expect(tool.execute({ baseId: 'kb', name: '   ' }, {})).rejects.toThrow(/required/)
+
+    await expect(tool.execute({ baseId: 'kb-9', name: ' 旧库 ' }, {})).resolves.toEqual({
+      deleted: false,
+      id: 'kb-9',
+      name: '旧库',
+    })
+    expect(asked).toHaveLength(1)
+
+    // An answer missing the question, or one that names another option, keeps the base.
+    answeredId = 'other-question'
+    await expect(tool.execute({ baseId: 'kb-9', name: '旧库' }, { signal: AbortSignal.timeout(1000), agent: {} })).resolves.toEqual({
+      deleted: false,
+      id: 'kb-9',
+      name: '旧库',
+    })
+
+    answeredId = 'delete-knowledge'
+    selected = ['删除']
+    install((call) => {
+      expect(call.url).toContain('delete_knowledge_base')
+      expect(call.body).toEqual({ id: 'kb-9', current_name: '旧库' })
+      return ok({})
+    })
+    await expect(tool.execute({ baseId: 'kb-9', name: '旧库' }, { signal: AbortSignal.timeout(1000), agent: {} })).resolves.toEqual({
+      deleted: true,
+      id: 'kb-9',
+      name: '旧库',
+    })
+    install((call) => {
+      expect(call.body).toEqual({ id: 'kb-9' })
+      return ok({})
+    })
+    await expect(provider.delete({ id: 'kb-9' as KnowledgeBaseId })).resolves.toEqual({ id: 'kb-9' })
+    await expect(provider.delete({ id: '' as KnowledgeBaseId })).rejects.toThrow(/不能为空/)
+
+    // Losing the question service makes the tool refuse before asking.
+    await ctx.fiber.dispose()
+    await expect(tool.execute({ baseId: 'kb-9', name: '旧库' }, {})).rejects.toThrow(/confirmation/)
+  })
+
 })

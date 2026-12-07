@@ -29,7 +29,7 @@ Open **Built-in plugins** in Settings. [ui-settings-plugin-inventory](../ui-sett
 
 To contribute a tab, register into `settings.plugins.tab` with an `id`, an `order`, and a localized `label`; the section renders the entries in order and mounts a tab on its first selection. Feature copy stays in the registering plugin's dictionary.
 
-Select **Connectors** in Settings or in the chat composer to open the **Connector directory** tab. Search the directory or switch to **Connected**. Choose **Select** on a connected account to show its connector name in the composer. The NextCore dialog shows the account, organization, and sign-in state supplied by the Host and supports connecting, signing in again, and disconnecting. When the Host serves `geo-admin`, the directory also lists **深度云海 publishing**. Connecting it saves the account name in the `geo-admin` settings and the password through the credentials API. Disconnecting clears that account name and password. Disconnecting the selected connector clears the composer selection.
+Select **Connectors** in Settings or in the chat composer to open the **Connector directory** tab. Search the directory or switch to **Connected**. Choose **Select** on a connected account to show its connector name in the composer. The NextCore dialog shows the account, organization, and sign-in state supplied by the Host and supports connecting, signing in again, and disconnecting. When the Host serves `geo-admin`, the directory also lists **深度云海**. Connecting it saves the account name in the `geo-admin` settings and the password through the credentials API. Disconnecting clears that account name and password. Disconnecting the selected connector clears the composer selection.
 
 -----
 

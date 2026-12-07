@@ -55,6 +55,7 @@ async function fixture(fail = false, navigation = true) {
   await ctx.plugin(SlotRegistry)
   ctx.slots.register({ name: 'root', children: {
     'conversation.input.activity': { kind: 'single', scope: 'session' },
+    'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
     'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
     'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
   } } as never,
@@ -114,6 +115,8 @@ it('withdraws its Remote, localized slot and microphone captures on disposal', a
       const injected = item.inject!()
       expect(injected.hooks).toBe(actions.hooks)
     }
+    const speak = b.ctx.slots.entries('conversation.chat.assistant-actions')[0]!
+    expect(speak).toMatchObject({ locale: 'voice-input' })
     const failure = { ok: false, error: new RemoteError('gateway/internal', 'offline', {}) }
     b.configure.mockResolvedValueOnce(failure as never)
     b.prepare.mockResolvedValueOnce(failure as never)
@@ -129,6 +132,7 @@ it('withdraws its Remote, localized slot and microphone captures on disposal', a
     expect(dispose).toHaveBeenCalledOnce()
     expect(b.ctx.slots.entries('conversation.input.activity')).toHaveLength(0)
     expect(b.ctx.slots.entries('plugins.bundle.activation')).toHaveLength(0)
+    expect(b.ctx.slots.entries('conversation.chat.assistant-actions')).toHaveLength(0)
     expect(b.unmount).toHaveBeenCalledOnce()
   } finally { await b.ctx.fiber.dispose() }
 })

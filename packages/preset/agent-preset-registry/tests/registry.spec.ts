@@ -42,6 +42,15 @@ describe('declarative preset revisions', () => {
     expect(ctx.agentPresets.directoryOf('kept')).toBeUndefined()
   })
 
+  it('answers roster membership without auditing mounted trees', async () => {
+    const ctx = await setup()
+    const dispose = await ctx.agentPresets.register({ id: 'kept', plugins: [] })
+    expect(ctx.agentPresets.has('kept')).toBe(true)
+    expect(ctx.agentPresets.has('missing')).toBe(false)
+    await dispose()
+    expect(ctx.agentPresets.has('kept')).toBe(false)
+  })
+
   it('records a file base and skips a preset that was not loaded from a file', async () => {
     const ctx = await setup()
     ctx.loader.builtins.preset = Preset

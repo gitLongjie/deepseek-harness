@@ -1,11 +1,11 @@
 /**
- * Knowledge-base plugin, browser half. Two registrations plus one navigation
- * service: KnowledgeNav fills the sidebar shell's `sidebar.knowledge` hole
- * (the entry row), KnowledgeLibrary fills ui-conversation's
- * `conversation.knowledge.browser` hole (the full page: base list beside the
- * document browser), and `UiKnowledgeService` owns the page state and its
- * close-on-session policy. Data arrives through the Host's knowledgeBase
- * Remote face. Export discipline: packages/client/AGENTS.md.
+ * Knowledge-base plugin, browser half. KnowledgeNav fills the sidebar shell's
+ * `sidebar.knowledge` hole (the entry row), KnowledgeLibrary fills
+ * ui-conversation's `conversation.knowledge.browser` hole (the full page: base
+ * list beside the document browser), and KnowledgeComposerLabel shows the
+ * session's bound base in the composer. `UiKnowledgeService` owns the page
+ * state and its close-on-session policy. Data arrives through the Host's
+ * knowledgeBase Remote face. Export discipline: packages/client/AGENTS.md.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -25,7 +25,7 @@ import type { KnowledgeBaseRow } from './contract/slots.ts'
 import {
   KnowledgeLibrary,
 } from './KnowledgeLibrary.tsx'
-import { KnowledgeAnswerLabel } from './KnowledgeAnswerLabel.tsx'
+import { KnowledgeComposerLabel } from './KnowledgeComposerLabel.tsx'
 import { knowledgeMentionSource } from './mention.ts'
 import { KnowledgeNav } from './KnowledgeNav.tsx'
 import { en, zh, type KnowledgeKey } from './locales.ts'
@@ -92,6 +92,12 @@ export function apply(ctx: Context): void {
       id: 'rename',
       label: ctx.locale.bind(NS)('rename.action'),
       run: () => { uiKnowledge.beginRename({ id: target.id, name: target.name }) },
+    }, {
+      id: 'delete',
+      label: ctx.locale.bind(NS)('delete.action'),
+      danger: true,
+      separatorBefore: true,
+      run: () => { uiKnowledge.beginDelete({ id: target.id, name: target.name }) },
     }],
   }), 'ui-knowledge-base: rename menu')
 
@@ -165,14 +171,22 @@ export function apply(ctx: Context): void {
       return { id: renamed.id, name: renamed.name }
     },
     cancelRename: () => { uiKnowledge.cancelRename() },
+    deleteBase: async (input: { id: string; currentName?: string }) => {
+      const removed = await call('knowledgeBase.delete', () => ctx.remote.knowledgeBase.delete({
+        id: input.id as never,
+        ...(input.currentName === undefined ? {} : { currentName: input.currentName }),
+      }))
+      return { id: removed.id }
+    },
+    cancelDelete: () => { uiKnowledge.cancelDelete() },
     openBaseMenu: (id: string, name: string, point: { x: number; y: number }) => {
       const target = contextMenus.active.getSnapshot()
       if (target?.kind === 'knowledgeBase' && target.value.id === id) contextMenus.close()
       else contextMenus.open({ kind: 'knowledgeBase', value: { id, name } }, point)
     },
     startSession: (base: KnowledgeBaseRow) => {
-      // The prompt names the base in the composer. The header label keeps the name
-      // after the page closes on the new session.
+      // The prompt names the base in the composer. The composer control keeps
+      // the name after the page closes on the new session.
       uiKnowledge.prepareAnswer({ id: base.id, name: base.name })
       uiKnowledge.closePage()
       workspaceNavigation.startSession(undefined, {
@@ -185,15 +199,15 @@ export function apply(ctx: Context): void {
     hooks: { view: uiKnowledge.view, contextMenuTarget: contextMenus.active },
   })
 
-  ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register(
+  ctx.slots.inject('conversation.input.right', () => ctx.slots.register(
     {
-      name: 'conversation.session.header.actions',
-      id: 'knowledge-answer',
+      name: 'conversation.input.right',
+      id: 'knowledge-base',
       order: 30,
       inject: () => ({ hooks: { view: uiKnowledge.view } }),
       locale: NS,
     },
-    KnowledgeAnswerLabel,
+    KnowledgeComposerLabel,
   ))
   ctx.slots.inject('sidebar.knowledge', () => ctx.slots.register(
     {

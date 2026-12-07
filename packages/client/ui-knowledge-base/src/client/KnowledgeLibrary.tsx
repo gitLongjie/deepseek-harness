@@ -53,6 +53,8 @@ export function KnowledgeLibrary({
   createBase,
   renameBase,
   cancelRename,
+  deleteBase,
+  cancelDelete,
   openBaseMenu,
   useContextMenu,
   useContextMenuTarget,
@@ -75,9 +77,12 @@ export function KnowledgeLibrary({
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const renaming = useView(s => s.renaming)
+  const deleting = useView(s => s.deleting)
   const [renameDraft, setRenameDraft] = useState('')
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renamingBusy, setRenamingBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deletingBusy, setDeletingBusy] = useState(false)
   const { getTriggerProps } = useContextMenu()
   const openMenuId = useContextMenuTarget(target => target?.kind === 'knowledgeBase' ? target.value.id : '')
 
@@ -165,6 +170,24 @@ export function KnowledgeLibrary({
       .finally(() => { setRenamingBusy(false) })
   }
 
+  const submitDelete = () => {
+    if (deleting === undefined || deletingBusy) return
+    setDeleteError(null)
+    setDeletingBusy(true)
+    const id = deleting.id
+    deleteBase({ id, currentName: deleting.name })
+      .then(() => {
+        setBases(current => current?.filter(row => row.id !== id))
+        if (browsed?.id === id) closeBase()
+        cancelDelete()
+      })
+      .catch((error: unknown) => {
+        const message = reportedFailure(error)
+        setDeleteError(message !== '' ? message : t('error.message'))
+      })
+      .finally(() => { setDeletingBusy(false) })
+  }
+
   const visible = bases ?? []
   return (
     <div className={css.root}>
@@ -243,7 +266,31 @@ export function KnowledgeLibrary({
             <div className={css.statusRow}>{t('empty.none')}</div>
           )}
           {visible.map(base => (
-            renaming?.id === base.id ? (
+            deleting?.id === base.id ? (
+              <form
+                key={base.id}
+                className={css.renameForm}
+                onSubmit={(event) => { event.preventDefault(); submitDelete() }}
+              >
+                <p className={css.deletePrompt}>{t('delete.confirm', { name: base.name })}</p>
+                {deleteError !== null && deleteError !== '' && (
+                  <div className={css.statusRow}>{deleteError}</div>
+                )}
+                <div className={css.createActions}>
+                  <button type="submit" className={css.deleteSubmit} disabled={deletingBusy}>
+                    {deletingBusy ? t('delete.deleting') : t('delete.submit')}
+                  </button>
+                  <button
+                    type="button"
+                    className={css.createCancel}
+                    disabled={deletingBusy}
+                    onClick={() => { cancelDelete() }}
+                  >
+                    {t('create.cancel')}
+                  </button>
+                </div>
+              </form>
+            ) : renaming?.id === base.id ? (
               <form
                 key={base.id}
                 className={css.renameForm}

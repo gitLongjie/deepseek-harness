@@ -30,6 +30,8 @@ export type KnowledgePageState = {
   answers: Readonly<Record<string, KnowledgeAnswerTarget>>
   /** The base row currently being renamed, or undefined when no rename is open. */
   renaming: KnowledgeAnswerTarget | undefined
+  /** The base row waiting for a delete confirmation, or undefined when none is open. */
+  deleting: KnowledgeAnswerTarget | undefined
 }
 
 /**
@@ -44,6 +46,8 @@ type KnowledgePageActions = {
   bindAnswer: (draft: KnowledgePageState, sessionId: string, target: KnowledgeAnswerTarget) => void
   beginRename: (draft: KnowledgePageState, target: KnowledgeAnswerTarget) => void
   cancelRename: (draft: KnowledgePageState) => void
+  beginDelete: (draft: KnowledgePageState, target: KnowledgeAnswerTarget) => void
+  cancelDelete: (draft: KnowledgePageState) => void
 }
 
 /**
@@ -54,7 +58,9 @@ export function createKnowledgePageStore(): {
   create(): StoreInstance<KnowledgePageState, KnowledgePageActions>
 } {
   const handle = defineStore({
-    init: (): KnowledgePageState => ({ open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined }),
+    init: (): KnowledgePageState => ({
+      open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined, deleting: undefined,
+    }),
     actions: {
       setOpen: (d, open: boolean) => { d.open = open },
       setBase: (d, base: KnowledgeBaseRow | undefined) => { d.base = base },
@@ -68,8 +74,10 @@ export function createKnowledgePageStore(): {
       bindAnswer: (d, sessionId: string, target: KnowledgeAnswerTarget) => {
         d.answers = { ...d.answers, [sessionId]: target }
       },
-      beginRename: (d, target: KnowledgeAnswerTarget) => { d.renaming = target },
+      beginRename: (d, target: KnowledgeAnswerTarget) => { d.renaming = target; d.deleting = undefined },
       cancelRename: (d) => { d.renaming = undefined },
+      beginDelete: (d, target: KnowledgeAnswerTarget) => { d.deleting = target; d.renaming = undefined },
+      cancelDelete: (d) => { d.deleting = undefined },
     },
   })
   return { create: () => handle.create() }
@@ -110,6 +118,13 @@ export interface UiKnowledge {
   beginRename(target: KnowledgeAnswerTarget): void
   /** Close the rename editor without changing the name. */
   cancelRename(): void
+  /**
+   * Open the delete confirmation for one base row.
+   * @param target - the base the menu captured.
+   */
+  beginDelete(target: KnowledgeAnswerTarget): void
+  /** Close the delete confirmation without removing the base. */
+  cancelDelete(): void
   /** Page state bound by the knowledge page. */
   readonly view: StoreInstance<KnowledgePageState, KnowledgePageActions>
 }
@@ -162,6 +177,7 @@ export class UiKnowledgeService extends Service implements UiKnowledge {
     this.page.actions.setOpen(false)
     this.page.actions.setBase(undefined)
     this.page.actions.cancelRename()
+    this.page.actions.cancelDelete()
   }
 
   closeBase(): void {
@@ -196,6 +212,14 @@ export class UiKnowledgeService extends Service implements UiKnowledge {
 
   cancelRename(): void {
     this.page.actions.cancelRename()
+  }
+
+  beginDelete(target: KnowledgeAnswerTarget): void {
+    this.page.actions.beginDelete(target)
+  }
+
+  cancelDelete(): void {
+    this.page.actions.cancelDelete()
   }
 
   /**

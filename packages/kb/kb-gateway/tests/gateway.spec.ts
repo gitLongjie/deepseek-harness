@@ -19,6 +19,7 @@ interface GatewayStub {
   uploadDocument: ReturnType<typeof vi.fn>
   create: ReturnType<typeof vi.fn>
   rename: ReturnType<typeof vi.fn>
+  delete: ReturnType<typeof vi.fn>
 }
 
 function harness(): { gateway: KnowledgeBaseGateway; stub: GatewayStub } {
@@ -31,6 +32,7 @@ function harness(): { gateway: KnowledgeBaseGateway; stub: GatewayStub } {
     uploadDocument: vi.fn(async () => ({ id: 'doc-1' })),
     create: vi.fn(async () => ({ id: 'kb-2', name: '新库' })),
     rename: vi.fn(async () => ({ id: 'kb-1', name: '新名称' })),
+    delete: vi.fn(async () => ({ id: 'kb-1' })),
   }
   ctx.provide('knowledgeBase', stub as unknown as KnowledgeBase)
   return { gateway: new KnowledgeBaseGateway(ctx), stub }
@@ -92,5 +94,11 @@ describe('knowledge-base gateway projection', () => {
     const { gateway, stub } = harness()
     await expect(gateway.rename({ id: BASE.id, name: '新名称', currentName: '产品文档' })).resolves.toEqual({ id: 'kb-1', name: '新名称' })
     expect(stub.rename).toHaveBeenCalledWith({ id: BASE.id, name: '新名称', currentName: '产品文档' })
+  })
+
+  it('projects a delete of one knowledge base', async () => {
+    const { gateway, stub } = harness()
+    await expect(gateway.delete({ id: BASE.id, currentName: '产品文档' })).resolves.toEqual({ id: 'kb-1' })
+    expect(stub.delete).toHaveBeenCalledWith({ id: BASE.id, currentName: '产品文档' })
   })
 })

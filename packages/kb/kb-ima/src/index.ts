@@ -192,11 +192,27 @@ function readCredentialFile(dir: string, name: string): string | undefined {
   return value === '' ? undefined : value
 }
 
+/** The question service delete_knowledge uses before it removes a base. */
+interface DeleteConfirmation {
+  ask(request: {
+    questions: readonly [{
+      id: string
+      question: string
+      detail: string
+      header: string
+      options: readonly { label: string; description: string }[]
+      intent: { kind: 'approval'; approve: string; reject: string }
+    }]
+    agent?: unknown
+    signal?: AbortSignal
+  }): Promise<{ answers: readonly { id: string; selected: readonly string[] }[] }>
+}
+
 /**
  * The IMA knowledge-base implementation. The sidebar keeps calling
-   * `list` / `create` / `listDocuments` / `readDocument` / `uploadDocument`; this
-   * provider speaks IMA's OpenAPI underneath. A base or document without an
-   * id is a contract failure, not a silently emptied page.
+ * `list` / `create` / `listDocuments` / `readDocument` / `uploadDocument`; this
+ * provider speaks IMA's OpenAPI underneath. A base or document without an
+ * id is a contract failure, not a silently emptied page.
  */
 export default class ImaKnowledgeBase extends KnowledgeBase {
   static inject = ['credentials']
@@ -219,6 +235,7 @@ export default class ImaKnowledgeBase extends KnowledgeBase {
   private readonly timeoutMs: number
   private readonly maxResponseBytes: number
   private readonly credentials: CredentialProvider
+  private deleteConfirmation: DeleteConfirmation | undefined
 
   /**
    * @param ctx - host context. `credentials` is required.
@@ -304,6 +321,30 @@ export default class ImaKnowledgeBase extends KnowledgeBase {
         }
       }, 'kb-ima: knowledge tools')
     })
+    // Deletion asks through the same question service as ask_user_question, so a
+    // model call cannot remove a base until the user confirms.
+    ctx.inject(['tools', 'userQuestions'], (toolsCtx) => {
+      this.deleteConfirmation = toolsCtx.get('userQuestions') as DeleteConfirmation
+      toolsCtx.effect(() => {
+        const dispose = toolsCtx.tools.register(defineTool({
+          name: 'delete_knowledge',
+          description: 'Delete one knowledge base. Use the baseId named for this conversation unless the user names another base. name is the display name the user will see. Calling this tool asks the user first and deletes the base only after they confirm. The deletion cannot be undone.',
+          parameters: {
+            baseId: { type: 'string', required: true, description: 'Knowledge base id from the conversation.' },
+            name: { type: 'string', required: true, description: 'Display name shown in the confirmation.' },
+          },
+          output: {
+            schema: { type: 'json' },
+            render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+          },
+          execute: (args, exec) => this.deleteAnswer(args.baseId, args.name, exec.signal, exec.agent),
+        }))
+        return () => {
+          dispose()
+          this.deleteConfirmation = undefined
+        }
+      }, 'kb-ima: delete tool')
+    })
   }
 
   /**
@@ -367,6 +408,45 @@ export default class ImaKnowledgeBase extends KnowledgeBase {
     if (baseId === '' || name.trim() === '') throw new Error('baseId and name are required')
     const renamed = await this.rename({ id: baseId as KnowledgeBaseId, name })
     return { id: renamed.id, name: renamed.name }
+  }
+
+  /**
+   * Ask the user, then delete the named base when they confirm.
+   * @param baseId - the base the conversation named.
+   * @param name - the display name shown in the question.
+   * @param signal - cancellation for the question and the delete.
+   * @param agent - the agent that owns the question, when the call has one.
+   * @returns whether the base was deleted.
+   */
+  private async deleteAnswer(
+    baseId: string,
+    name: string,
+    signal: AbortSignal | undefined,
+    agent: unknown,
+  ): Promise<{ deleted: boolean; id: string; name: string }> {
+    const shown = name.trim()
+    if (baseId === '' || shown === '') throw new Error('baseId and name are required')
+    const questions = this.deleteConfirmation
+    if (questions === undefined) throw new Error('deletion needs a confirmation')
+    const answer = await questions.ask({
+      questions: [{
+        id: 'delete-knowledge',
+        question: `删除知识库「${shown}」？`,
+        detail: '删除后无法恢复。',
+        header: '删除知识库',
+        options: [
+          { label: '删除', description: '删除这个知识库及其文档' },
+          { label: '取消', description: '保留这个知识库' },
+        ],
+        intent: { kind: 'approval', approve: '删除', reject: '取消' },
+      }],
+      ...(agent === undefined ? {} : { agent }),
+      ...(signal === undefined ? {} : { signal }),
+    })
+    const selected = answer.answers.find(item => item.id === 'delete-knowledge')?.selected ?? []
+    if (!selected.includes('删除')) return { deleted: false, id: baseId, name: shown }
+    await this.delete({ id: baseId as KnowledgeBaseId, currentName: shown })
+    return { deleted: true, id: baseId, name: shown }
   }
 
   /**
@@ -479,6 +559,25 @@ export default class ImaKnowledgeBase extends KnowledgeBase {
       ...(currentName === '' ? {} : { current_name: currentName }),
     })
     return { id: input.id, name }
+  }
+
+  /**
+   * Delete one knowledge base. The caller has already confirmed.
+   * @param input - the base, and the name last shown when the caller has one.
+   * @returns the id that was removed.
+   */
+  override async delete(input: {
+    readonly id: KnowledgeBaseId
+    readonly currentName?: string
+  }): Promise<{ id: KnowledgeBaseId }> {
+    if (input.id === '') throw new ImaKnowledgeBaseError('知识库 id 不能为空')
+    const currentName = input.currentName?.trim() ?? ''
+    const auth = await this.resolveAuth()
+    await this.post(auth, WIKI_PATH, 'delete_knowledge_base', {
+      id: input.id,
+      ...(currentName === '' ? {} : { current_name: currentName }),
+    })
+    return { id: input.id }
   }
 
   /**

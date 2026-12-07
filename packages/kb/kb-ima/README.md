@@ -69,7 +69,7 @@ The provider extends the `KnowledgeBase` Service Definition. `list` pages `get_a
 <a id="model-experience"></a>
 ## Model Experience
 
-When the host provides `tools`, the provider registers `search_knowledge`, `import_knowledge`, and `rename_knowledge`. `search_knowledge` searches only the `baseId` it is given and returns up to three short excerpts. `import_knowledge` uploads one local file, named by its absolute path, into that same base. `rename_knowledge` changes that base's display name.
+When the host provides `tools`, the provider registers `search_knowledge`, `import_knowledge`, `rename_knowledge`, and `delete_knowledge`. `search_knowledge` searches only the `baseId` it is given and returns up to three short excerpts. `import_knowledge` uploads one local file, named by its absolute path, into that same base. `rename_knowledge` changes that base's display name. `delete_knowledge` asks the user and deletes that base only after they confirm.
 
 #### KV Cache effect
 

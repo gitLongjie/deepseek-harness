@@ -7,7 +7,7 @@ import { contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-run
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { KnowledgeDocumentRow } from '../src/client/contract/slots.ts'
 import type { KnowledgeBrowserProps } from '../src/client/KnowledgeBrowser.tsx'
-import { KnowledgeAnswerLabel } from '../src/client/KnowledgeAnswerLabel.tsx'
+import { KnowledgeComposerLabel } from '../src/client/KnowledgeComposerLabel.tsx'
 import { KnowledgeBrowser } from '../src/client/KnowledgeBrowser.tsx'
 import { KnowledgeLibrary } from '../src/client/KnowledgeLibrary.tsx'
 import { zh } from '../src/client/locales.ts'
@@ -32,7 +32,7 @@ const frameworkHooks = {
   useResource: unusedHook,
 }
 
-const sessionHooks: Omit<ComponentProps<typeof KnowledgeAnswerLabel>, 'useView' | 't' | 'sessionId'> = {
+const sessionHooks: Omit<ComponentProps<typeof KnowledgeComposerLabel>, 'useView' | 't' | 'sessionId'> = {
   ...frameworkHooks,
   useSession: unusedHook,
   useProjection: unusedHook,
@@ -307,7 +307,10 @@ describe('KnowledgeLibrary', () => {
     render(
       <KnowledgeLibrary
         {...frameworkHooks}
-        useView={select => select({ open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined })}
+        useView={select => select({
+          open: false, base: undefined, pendingAnswer: undefined,
+          answers: {}, renaming: undefined, deleting: undefined,
+        })}
         load={() => Promise.reject(failure)}
         listDocuments={vi.fn()}
         readDocument={vi.fn()}
@@ -315,6 +318,8 @@ describe('KnowledgeLibrary', () => {
         createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
         renameBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
         cancelRename={vi.fn()}
+        deleteBase={vi.fn(async () => ({ id: 'kb-1' }))}
+        cancelDelete={vi.fn()}
         useContextMenu={contextMenuHook()}
         useContextMenuTarget={select => select(null)}
         openBaseMenu={vi.fn()}
@@ -338,7 +343,10 @@ it('creates a knowledge base and opens it', async () => {
   render(
     <KnowledgeLibrary
       {...frameworkHooks}
-      useView={select => select({ open: true, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined })}
+      useView={select => select({
+        open: true, base: undefined, pendingAnswer: undefined,
+        answers: {}, renaming: undefined, deleting: undefined,
+      })}
       load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
       listDocuments={vi.fn()}
       readDocument={vi.fn()}
@@ -346,6 +354,8 @@ it('creates a knowledge base and opens it', async () => {
       createBase={createBase}
       renameBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
       cancelRename={vi.fn()}
+      deleteBase={vi.fn(async () => ({ id: 'kb-1' }))}
+      cancelDelete={vi.fn()}
       useContextMenu={contextMenuHook()}
       useContextMenuTarget={select => select(null)}
       openBaseMenu={vi.fn()}
@@ -380,7 +390,7 @@ it('renames the open base from the row editor', async () => {
   const { rerender } = render(
     <KnowledgeLibrary
       {...frameworkHooks}
-      useView={select => select({ open: true, base: { id: 'kb-1', name: '产品文档' }, pendingAnswer: undefined, answers: {}, renaming: undefined })}
+      useView={select => select({ open: true, base: { id: 'kb-1', name: '产品文档' }, pendingAnswer: undefined, answers: {}, renaming: undefined, deleting: undefined })}
       useContextMenu={contextMenuHook((target) => { opened.push(target) })}
       useContextMenuTarget={select => select(null)}
       openBaseMenu={openBaseMenu}
@@ -391,6 +401,8 @@ it('renames the open base from the row editor', async () => {
       createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
       renameBase={renameBase}
       cancelRename={cancelRename}
+      deleteBase={vi.fn(async () => ({ id: 'kb-1' }))}
+      cancelDelete={vi.fn()}
       startSession={vi.fn()}
       closeBase={vi.fn()}
       openBase={openBase}
@@ -412,6 +424,7 @@ it('renames the open base from the row editor', async () => {
         pendingAnswer: undefined,
         answers: {},
         renaming: { id: 'kb-1', name: '产品文档' },
+        deleting: undefined,
       })}
       useContextMenu={contextMenuHook()}
       useContextMenuTarget={select => select(null)}
@@ -423,6 +436,8 @@ it('renames the open base from the row editor', async () => {
       createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
       renameBase={renameBase}
       cancelRename={cancelRename}
+      deleteBase={vi.fn(async () => ({ id: 'kb-1' }))}
+      cancelDelete={vi.fn()}
       startSession={vi.fn()}
       closeBase={vi.fn()}
       openBase={openBase}
@@ -443,22 +458,92 @@ it('renames the open base from the row editor', async () => {
   expect(cancelRename).toHaveBeenCalled()
 })
 
-describe('KnowledgeAnswerLabel', () => {
-  it('names the session when an answer base is bound', () => {
+it('deletes the open base only after the row confirmation', async () => {
+  const deleteBase = vi.fn(async () => ({ id: 'kb-1' }))
+  const cancelDelete = vi.fn()
+  const closeBase = vi.fn()
+  render(
+    <KnowledgeLibrary
+      {...frameworkHooks}
+      useView={select => select({
+        open: true,
+        base: { id: 'kb-1', name: '产品文档' },
+        pendingAnswer: undefined,
+        answers: {},
+        renaming: undefined,
+        deleting: { id: 'kb-1', name: '产品文档' },
+      })}
+      useContextMenu={contextMenuHook()}
+      useContextMenuTarget={select => select(null)}
+      openBaseMenu={vi.fn()}
+      load={async () => ({ bases: [{ id: 'kb-1', name: '产品文档' }], webUiUrl: null })}
+      listDocuments={vi.fn(async () => ({ documents: [], total: 0 }))}
+      readDocument={vi.fn(async () => ({ id: 'doc-1', title: '指南', chunks: [], total: 0, page: 1, pageSize: 1 }))}
+      uploadDocument={vi.fn(async () => {})}
+      createBase={vi.fn(async () => ({ id: 'kb-2', name: '新库' }))}
+      renameBase={vi.fn(async () => ({ id: 'kb-1', name: '新名称' }))}
+      cancelRename={vi.fn()}
+      deleteBase={deleteBase}
+      cancelDelete={cancelDelete}
+      startSession={vi.fn()}
+      closeBase={closeBase}
+      openBase={vi.fn()}
+      t={t}
+    />,
+  )
+  expect(await screen.findByText('删除「产品文档」？删除后无法恢复')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  expect(cancelDelete).toHaveBeenCalledOnce()
+  expect(deleteBase).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: '删除' }))
+  await waitFor(() => {
+    expect(deleteBase).toHaveBeenCalledWith({ id: 'kb-1', currentName: '产品文档' })
+  })
+  expect(closeBase).toHaveBeenCalledOnce()
+  expect(cancelDelete).toHaveBeenCalledTimes(2)
+})
+
+describe('KnowledgeComposerLabel', () => {
+  it('shows the bound knowledge base and opens the @ picker to switch it', () => {
     const state = {
       open: false,
       base: undefined,
       pendingAnswer: undefined,
       answers: { 's-1': { id: 'kb-1', name: '产品文档' } },
       renaming: undefined,
+      deleting: undefined,
     }
-    render(<KnowledgeAnswerLabel {...sessionHooks} sessionId={'s-1' as SessionId} useView={select => select(state)} t={t} />)
-    expect(screen.getByText('知识库：产品文档')).toBeTruthy()
+    const span = { start: 0, end: 0, draftRev: 0 }
+    const captureInsertion = vi.fn(() => span)
+    const insertText = vi.fn(() => true)
+    render(
+      <KnowledgeComposerLabel
+        {...sessionHooks}
+        sessionId={'s-1' as SessionId}
+        useView={select => select(state)}
+        inputActions={{ ...sessionHooks.inputActions, captureInsertion, insertText }}
+        t={t}
+      />,
+    )
+    const button = screen.getByRole('button', { name: '切换知识库：产品文档' })
+    // The press keeps composer focus: mousedown is swallowed before the click opens the picker.
+    fireEvent.mouseDown(button)
+    fireEvent.click(button)
+    expect(captureInsertion).toHaveBeenCalledOnce()
+    expect(insertText).toHaveBeenCalledWith('@', span)
   })
 
-  it('renders nothing when the session has no bound base', () => {
-    const state = { open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined }
-    const view = render(<KnowledgeAnswerLabel {...sessionHooks} sessionId={'s-1' as SessionId} useView={select => select(state)} t={t} />)
-    expect(view.container.textContent).toBe('')
+  it('offers the knowledge picker when the session has no bound base', () => {
+    const state = { open: false, base: undefined, pendingAnswer: undefined, answers: {}, renaming: undefined, deleting: undefined }
+    render(
+      <KnowledgeComposerLabel
+        {...sessionHooks}
+        sessionId={'s-1' as SessionId}
+        useView={select => select(state)}
+        t={t}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '选择知识库' })).toBeTruthy()
   })
 })

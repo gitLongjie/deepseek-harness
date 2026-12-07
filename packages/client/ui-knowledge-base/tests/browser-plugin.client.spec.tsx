@@ -107,7 +107,7 @@ function declare(slots: SlotRegistry): () => void {
       'sidebar': { kind: 'single', scope: 'root' },
       'sidebar.knowledge': { kind: 'single', scope: 'root' },
       'conversation.knowledge.browser': { kind: 'single', scope: 'root' },
-      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+      'conversation.input.right': { kind: 'list', scope: 'session' },
     },
   } as never, () => null)
 }
@@ -148,6 +148,10 @@ describe('ui-knowledge-base browser plugin', () => {
     const knowledge = b.ctx.get('uiKnowledge')
     if (knowledge === undefined) throw new Error('uiKnowledge missing')
     expect(knowledge.view.getSnapshot().renaming).toEqual({ id: 'kb-1', name: '旧名称' })
+    expect(matched[1]?.id).toBe('delete')
+    matched[1]?.run?.()
+    expect(knowledge.view.getSnapshot().deleting).toEqual({ id: 'kb-1', name: '旧名称' })
+    expect(knowledge.view.getSnapshot().renaming).toBeUndefined()
     const page = (b.slots.entries('conversation.knowledge.browser')[0]!.inject as unknown as () => KnowledgePageInjected)()
     page.openBaseMenu('kb-1', '旧名称', { x: 4, y: 8 })
     expect(menus.open).toHaveBeenCalledWith({ kind: 'knowledgeBase', value: { id: 'kb-1', name: '旧名称' } }, { x: 4, y: 8 })
@@ -162,7 +166,7 @@ describe('ui-knowledge-base browser plugin', () => {
     expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.knowledgeBase', 'layout', 'uiWorkspace', 'sessions', 'contextMenus'])
   })
 
-  it('registers the nav row and the page without reading the Remote eagerly', async () => {
+  it('registers the nav row, page, and composer control without reading the Remote eagerly', async () => {
     const remote = stub()
     const b = await bench(remote)
     declare(b.slots)
@@ -170,6 +174,7 @@ describe('ui-knowledge-base browser plugin', () => {
 
     expect(b.slots.entries('sidebar.knowledge')).toHaveLength(1)
     expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(1)
+    expect(b.slots.entries('conversation.input.right')).toHaveLength(1)
     expect(remote.list).not.toHaveBeenCalled()
 
     // The nav row opens the page through the navigation service.
@@ -252,7 +257,7 @@ describe('ui-knowledge-base browser plugin', () => {
     // session watcher closes the page on that navigation.
     page.startSession({ id: 'kb-1', name: '产品文档' })
     expect(b.uiWorkspace.startSession).toHaveBeenLastCalledWith(undefined, {
-      prompt: 'Answer only from the knowledge base "产品文档". When you need its documents, call search_knowledge with baseId kb-1 and do not switch to another knowledge base. When the user asks to import a file, call import_knowledge with the same baseId and the file\'s absolute path. When the user asks to rename the knowledge base, call rename_knowledge with the same baseId and the new name.',
+      prompt: 'Answer only from the knowledge base "产品文档". When you need its documents, call search_knowledge with baseId kb-1 and do not switch to another knowledge base. When the user asks to import a file, call import_knowledge with the same baseId and the file\'s absolute path. When the user asks to rename the knowledge base, call rename_knowledge with the same baseId and the new name. When the user asks to delete the knowledge base, call delete_knowledge with the same baseId and the current name. That tool asks the user and deletes only after they confirm.',
       whenDraftExists: 'replace',
     })
     b.showSession('session-1')
@@ -294,23 +299,28 @@ describe('ui-knowledge-base browser plugin', () => {
     await fiber.await()
     expect(b.slots.entries('sidebar.knowledge')).toHaveLength(0)
     expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(0)
+    expect(b.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
 
     const stop = declare(b.slots)
     await vi.waitFor(() => {
       expect(b.slots.entries('sidebar.knowledge')).toHaveLength(1)
       expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(1)
+      expect(b.slots.entries('conversation.input.right')).toHaveLength(1)
     })
     stop()
     expect(b.slots.entries('sidebar.knowledge')).toHaveLength(0)
     expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(0)
+    expect(b.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
     declare(b.slots)
     await vi.waitFor(() => {
       expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(1)
+      expect(b.slots.entries('conversation.input.right')).toHaveLength(1)
     })
 
     await fiber.dispose()
     expect(b.slots.entries('sidebar.knowledge')).toHaveLength(0)
     expect(b.slots.entries('conversation.knowledge.browser')).toHaveLength(0)
+    expect(b.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
     await b.ctx.fiber.dispose()
   })
 })

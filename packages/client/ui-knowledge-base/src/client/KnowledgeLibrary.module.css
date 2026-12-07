@@ -56,7 +56,8 @@
 
 .createButton,
 .createSubmit,
-.createCancel {
+.createCancel,
+.deleteSubmit {
   flex: none;
   border: none;
   padding: 0;
@@ -69,8 +70,20 @@
 
 .createButton:hover,
 .createSubmit:hover,
-.createCancel:hover {
+.createCancel:hover,
+.deleteSubmit:hover {
   text-decoration: underline;
+}
+
+.deleteSubmit {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.deletePrompt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
 }
 
 .createCancel {

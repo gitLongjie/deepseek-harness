@@ -28,7 +28,7 @@ interface KnowledgeBaseView {
 
 ## 客户端界面
 
-网关将该定义投影到 `knowledgeBase` Remote 命名空间:`list` 返回库列表,`describe` 返回部署控制台 URL(未配置时为 null)。知识页面(位于 `@deepseek-ai/dsh-client-ui-knowledge-base`)在会话区渲染:侧边栏的知识入口行打开它,左列列出各库,右列显示所选库的文档浏览器并可以上传文档。列表可以新建个人知识库。其"提问"动作新建会话,输入框和会话标题标明该库,输入框的 @ 菜单也能插入同一个库;IMA 提供者注册的 `search_knowledge` 只检索该库,`import_knowledge` 把本机文件导入该库,`rename_knowledge` 修改该库名称。库名右侧的「…」打开同一次改名。
+网关将该定义投影到 `knowledgeBase` Remote 命名空间:`list` 返回库列表,`describe` 返回部署控制台 URL(未配置时为 null)。知识页面(位于 `@deepseek-ai/dsh-client-ui-knowledge-base`)在会话区渲染:侧边栏的知识入口行打开它,左列列出各库,右列显示所选库的文档浏览器并可以上传文档。列表可以新建个人知识库。其"提问"动作新建会话,输入框标明该库,输入框的 @ 菜单也能插入同一个库;输入框工具栏持续显示绑定知识库,点击可打开同一选择器切换。IMA 提供者注册的 `search_knowledge` 只检索该库,`import_knowledge` 把本机文件导入该库,`rename_knowledge` 修改该库名称,`delete_knowledge` 在用户确认后删除该库。库名右侧的「…」打开同一次改名和删除。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 

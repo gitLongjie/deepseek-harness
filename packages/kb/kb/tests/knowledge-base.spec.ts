@@ -32,6 +32,7 @@ describe('knowledge-base Service Definition', () => {
     })).rejects.toThrow(/does not accept uploads/)
     await expect(ctx.knowledgeBase.create({ name: '新库' })).rejects.toThrow(/does not accept new bases/)
     await expect(ctx.knowledgeBase.rename({ id: 'kb' as KnowledgeBaseId, name: '新库' })).rejects.toThrow(/does not accept renames/)
+    await expect(ctx.knowledgeBase.delete({ id: 'kb' as KnowledgeBaseId })).rejects.toThrow(/does not accept deletes/)
     expect(DefaultKnowledgeBase).toBe(KnowledgeBase)
   })
 })

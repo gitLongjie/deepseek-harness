@@ -62,6 +62,10 @@ apps/desktop/web/
 apps/desktop/dist-electron/
 # Built installers staged locally for CDN upload.
 apps/desktop/cdn-upload/
+# Local engagement scratch: Zentao API dumps, recovery reports, client work product.
+apps/desktop/.tmp-zentao/
+apps/desktop/acl-recovery/
+apps/desktop/geo-changshun/
 # The optional ComfyUI installer payload: machine-local program trees (GBs)
 # stay out of git; only the directory's README documents the contract.
 apps/desktop/resources/comfyui-dist/*

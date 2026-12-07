@@ -92,6 +92,17 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   /**
+   * Whether the roster has this id, including definitions that are still
+   * activating. Unlike {@link AgentPresetRegistry.list} this never audits
+   * mounted trees, so a Host row may call it during its own activation.
+   * @param id - preset id.
+   * @returns true when a definition with that id is registered.
+   */
+  has(id: string): boolean {
+    return this.definitions.has(id)
+  }
+
+  /**
    * Read the preset recorded for a Session, including selections no longer in the roster.
    * @param session - Session whose committed preset selection is read.
    * @returns the recorded preset, or null when none was selected.

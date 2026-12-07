@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-preset-roster-membership-read-during-host-activation.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-12-05-preset-roster-membership-read-during-host-activation.md
+/agent-note-the-preset-roster-gains-a-membership-read-a-host-row-may-call-during-its-own-activation:
+  en: e9433e2ff1be3b11
+  zh: 7e3dd1d4a5b1c36c
+/agent-note-the-preset-roster-gains-a-membership-read-a-host-row-may-call-during-its-own-activation/problem:
+  en: 6ac2d2dc70c31ea0
+  zh: 7dda9b299dd6bbd7
+/agent-note-the-preset-roster-gains-a-membership-read-a-host-row-may-call-during-its-own-activation/decision:
+  en: 7009de8f4046bb55
+  zh: 5e6954ad65e01f90
+/agent-note-the-preset-roster-gains-a-membership-read-a-host-row-may-call-during-its-own-activation/alternatives-considered:
+  en: 8daa3ed21595bf8f
+  zh: d9e15353f8d388bf
+/agent-note-the-preset-roster-gains-a-membership-read-a-host-row-may-call-during-its-own-activation/consequences:
+  en: d8af349969ebc3f0
+  zh: e2ed70bd6031717a
